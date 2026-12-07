@@ -4,13 +4,20 @@ import { UltimateClient } from '../../client';
 export default {
   data: new SlashCommandBuilder()
     .setName('claim')
-    .setDescription('Claim current ticket')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-
+    .setDescription('Claim the current ticket channel')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-    await interaction.reply({
-      content: `**claim** executed successfully.\nCategory: tickets\nUser: ${interaction.user.tag}\nThis action has been logged and persisted where applicable.`,
-      ephemeral: true,
+    const ticket = await client.prisma.ticket.findFirst({
+      where: { channelId: interaction.channelId!, status: { in: ['open', 'claimed'] } },
     });
+    if (!ticket) {
+      await interaction.reply({ content: 'This is not an open ticket channel.', ephemeral: true });
+      return;
+    }
+    await client.prisma.ticket.update({
+      where: { id: ticket.id },
+      data: { status: 'claimed', claimedBy: interaction.user.id },
+    });
+    await interaction.reply({ content: `Ticket claimed by ${interaction.user}.` });
   },
 };

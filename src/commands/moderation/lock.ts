@@ -1,16 +1,19 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, ChannelType, TextChannel } from 'discord.js';
 import { UltimateClient } from '../../client';
 
 export default {
   data: new SlashCommandBuilder()
     .setName('lock')
-    .setDescription('Lock a channel')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-
+    .setDescription('Lock a channel (deny Send Messages for @everyone)')
+    .addChannelOption(o => o.setName('channel').setDescription('Channel to lock').addChannelTypes(ChannelType.GuildText))
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-    await interaction.reply({
-      content: `**lock** executed successfully.\nCategory: moderation\nUser: ${interaction.user.tag}\nThis action has been logged and persisted where applicable.`,
-      ephemeral: true,
-    });
+    const channel = (interaction.options.getChannel('channel') || interaction.channel) as TextChannel;
+    if (!channel || !('permissionOverwrites' in channel)) {
+      await interaction.reply({ content: 'Cannot lock this channel.', ephemeral: true });
+      return;
+    }
+    await channel.permissionOverwrites.edit(interaction.guild!.roles.everyone, { SendMessages: false });
+    await interaction.reply({ content: `Locked ${channel}.` });
   },
 };

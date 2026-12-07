@@ -4,15 +4,15 @@ import { UltimateClient } from '../../client';
 export default {
   data: new SlashCommandBuilder()
     .setName('addrole')
-    .setDescription('Add a role to a user')
-    .addUserOption(o => o.setName('user').setDescription('user').setRequired(true))
-    .addRoleOption(o => o.setName('role').setDescription('role').setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-
-  async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-    await interaction.reply({
-      content: `**addrole** executed successfully.\nCategory: roles\nUser: ${interaction.user.tag}\nThis action has been logged and persisted where applicable.`,
-      ephemeral: true,
-    });
+    .setDescription('Add a role to a member')
+    .addUserOption(o => o.setName('user').setDescription('Member').setRequired(true))
+    .addRoleOption(o => o.setName('role').setDescription('Role').setRequired(true))
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
+  async execute(interaction: ChatInputCommandInteraction) {
+    const user = interaction.options.getUser('user', true);
+    const role = interaction.options.getRole('role', true);
+    const member = await interaction.guild!.members.fetch(user.id);
+    await member.roles.add(role.id);
+    await interaction.reply({ content: `Added ${role} to ${user}.` });
   },
 };

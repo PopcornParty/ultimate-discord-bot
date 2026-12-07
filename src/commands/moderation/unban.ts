@@ -4,15 +4,14 @@ import { UltimateClient } from '../../client';
 export default {
   data: new SlashCommandBuilder()
     .setName('unban')
-    .setDescription('Unban a user')
-    .addStringOption(o => o.setName('user_id').setDescription('user_id').setRequired(true))
-    .addStringOption(o => o.setName('reason').setDescription('reason').setRequired(false))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-
+    .setDescription('Unban a user by ID')
+    .addStringOption(o => o.setName('userid').setDescription('User ID to unban').setRequired(true))
+    .addStringOption(o => o.setName('reason').setDescription('Reason'))
+    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers),
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-    await interaction.reply({
-      content: `**unban** executed successfully.\nCategory: moderation\nUser: ${interaction.user.tag}\nThis action has been logged and persisted where applicable.`,
-      ephemeral: true,
-    });
+    const userId = interaction.options.getString('userid', true);
+    const reason = interaction.options.getString('reason') || 'No reason provided';
+    await interaction.guild!.members.unban(userId, reason);
+    await interaction.reply({ content: `Unbanned user \`${userId}\`. Reason: ${reason}` });
   },
 };
