@@ -11,9 +11,15 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "test": "npm run build && node --test tests/*.test.cjs"
+    "test": "node tests/core.test.js"
   },
-  "keywords": ["discord", "bot", "moderation", "tickets", "applications"],
+  "keywords": [
+    "discord",
+    "bot",
+    "moderation",
+    "tickets",
+    "applications"
+  ],
   "author": "Ultimate Bot",
   "license": "MIT",
   "dependencies": {

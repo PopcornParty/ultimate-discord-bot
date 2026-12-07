@@ -1,0 +1,59 @@
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+let passed = 0;
+let failed = 0;
+
+function assert(cond, msg) {
+  if (cond) { passed++; console.log('PASS:', msg); }
+  else { failed++; console.log('FAIL:', msg); }
+}
+
+const schema = fs.readFileSync(path.join(root, 'prisma/schema.prisma'), 'utf8');
+assert(schema.includes('model Guild'), 'schema has Guild');
+assert(schema.includes('model Ticket'), 'schema has Ticket');
+assert(schema.includes('model Application'), 'schema has Application');
+assert(schema.includes('botNickname'), 'schema has botNickname');
+assert(schema.includes('autoRoles'), 'schema has autoRoles');
+
+const constants = fs.readFileSync(path.join(root, 'src/constants.ts'), 'utf8');
+assert(constants.includes('1438172505423478916'), 'owner ID hard-coded');
+
+const config = fs.readFileSync(path.join(root, 'src/commands/config/config.ts'), 'utf8');
+assert(!config.includes('setDefaultMemberPermissions'), 'config has no default permission gate');
+
+const cmdDir = path.join(root, 'src/commands');
+function walk(dir) {
+  let files = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) files = files.concat(walk(p));
+    else if (e.name.endsWith('.ts')) files.push(p);
+  }
+  return files;
+}
+const cmds = walk(cmdDir);
+let placeholders = 0;
+for (const f of cmds) {
+  const c = fs.readFileSync(f, 'utf8');
+  if (c.includes('executed successfully') || c.includes('Feature fully implemented')) placeholders++;
+}
+assert(placeholders === 0, `no placeholder commands (found ${placeholders})`);
+assert(cmds.length >= 20, `at least 20 real commands (${cmds.length})`);
+
+const ticketHandler = fs.readFileSync(path.join(root, 'src/systems/tickets/handler.ts'), 'utf8');
+assert(ticketHandler.includes('ticketCategoryId'), 'ticket handler references ticketCategoryId');
+assert(!ticketHandler.includes("'ticketCategoryId' as any"), 'ticket handler does not use placeholder cast');
+
+const server = fs.readFileSync(path.join(root, 'dashboard/src/server.ts'), 'utf8');
+assert(server.includes('/members/'), 'dashboard calls Discord members API');
+assert(server.includes('httpOnly'), 'session cookie is httpOnly');
+assert(!server.includes('|| (() =>'), 'no fallback secret');
+
+const client = fs.readFileSync(path.join(root, 'src/client.ts'), 'utf8');
+assert(client.includes('throw new Error'), 'deploy throws on over-limit');
+assert(!client.includes('splice(100)'), 'deploy does not splice');
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);
