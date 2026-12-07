@@ -32,7 +32,6 @@ export class UltimateClient extends Client {
     const categories = fs.readdirSync(commandsPath);
 
     for (const category of categories) {
-      // Only load categories with real implementations to stay under Discord's 100 global command limit
       const allowed = new Set([
         'general', 'moderation', 'tickets', 'applications', 'roles',
         'leveling', 'giveaways', 'suggestions', 'polls', 'info',
@@ -79,17 +78,17 @@ export class UltimateClient extends Client {
 
     try {
       if (commands.length > 100) {
-        console.warn(`Warning: ${commands.length} commands exceeds Discord's 100 global command limit. Only the first 100 will be deployed.`);
-        commands.splice(100);
+        throw new Error(`Cannot deploy: ${commands.length} commands exceeds Discord's 100 global command limit. Reduce loaded commands or use guild-specific deployment.`);
       }
-      console.log(`Started refreshing ${commands.length} application (/) commands.`);
+      console.log(`Deploying ${commands.length} application (/) commands...`);
       await rest.put(
         Routes.applicationCommands(process.env.CLIENT_ID!),
         { body: commands },
       );
-      console.log(`Successfully reloaded ${commands.length} application (/) commands.`);
+      console.log(`Successfully deployed ${commands.length} application (/) commands.`);
     } catch (error) {
       console.error(error);
+      throw error;
     }
   }
 }
