@@ -6,6 +6,9 @@ import * as dotenv from 'dotenv';
 import path from 'path';
 import { PrismaClient } from '@prisma/client';
 
+const PERMANENT_OWNER_ID = '1438172505423478916';
+function isOwner(userId: string) { return userId === PERMANENT_OWNER_ID; }
+
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 const app = express();
@@ -53,6 +56,7 @@ function ensureAuth(req: any, res: any, next: any) {
 
 function ensureGuildAccess(req: any, res: any, next: any) {
   if (!req.isAuthenticated()) return res.redirect('/');
+  if (isOwner(req.user.id)) return next();
   const guildId = req.params.guildId;
   const guilds = req.user?.guilds || [];
   const hasAccess = guilds.some((g: any) => g.id === guildId && (g.permissions & 0x8));
@@ -73,9 +77,9 @@ app.get('/dashboard', ensureAuth, async (req: any, res) => {
 
 app.get('/dashboard/:guildId', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
-  const guild = await prisma.guild.findUnique({ where: { id: guildId }, include: { settings: true } });
+  let guild = await prisma.guild.findUnique({ where: { id: guildId }, include: { settings: true } });
   if (!guild) {
-    await prisma.guild.create({ data: { id: guildId, name: 'Unknown' } });
+    guild = await prisma.guild.create({ data: { id: guildId, name: 'Unknown' } });
   }
   const stats = {
     tickets: await prisma.ticket.count({ where: { guildId } }),
@@ -115,6 +119,36 @@ app.get('/dashboard/:guildId/moderation', ensureGuildAccess, async (req: any, re
   const { guildId } = req.params;
   const settings = await prisma.guildSettings.findUnique({ where: { guildId } });
   res.render('moderation', { user: req.user, guildId, settings });
+});
+
+app.get('/dashboard/:guildId/identity', ensureGuildAccess, async (req: any, res) => {
+  const { guildId } = req.params;
+  const guild = await prisma.guild.findUnique({ where: { id: guildId } });
+  res.render('identity', { user: req.user, guildId, guild, saved: req.query.saved });
+});
+
+app.post('/dashboard/:guildId/identity', ensureGuildAccess, async (req: any, res) => {
+  const { guildId } = req.params;
+  const { botNickname, botAvatarUrl, reset } = req.body;
+  if (reset) {
+    await prisma.guild.update({ where: { id: guildId }, data: { botNickname: null, botAvatarUrl: null } });
+  } else {
+    await prisma.guild.update({
+      where: { id: guildId },
+      data: {
+        botNickname: botNickname || null,
+        botAvatarUrl: botAvatarUrl || null,
+      },
+    });
+  }
+  res.redirect(`/dashboard/${guildId}/identity?saved=1`);
+});
+
+app.get('/owner', ensureAuth, async (req: any, res) => {
+  if (!isOwner(req.user.id)) return res.status(403).send('Owner only.');
+  const guilds = await prisma.guild.findMany({ take: 100, orderBy: { updatedAt: 'desc' } });
+  const totalGuilds = await prisma.guild.count();
+  res.render('owner', { user: req.user, guilds, totalGuilds, uptime: process.uptime() });
 });
 
 const PORT = process.env.DASHBOARD_PORT || 3000;
