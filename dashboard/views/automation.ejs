@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Automation - Ultimate Bot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body { background: #0a0a0a; color: #f5f5f5; } .card { background: #1a1a1a; border: 1px solid #333; }</style>
+</head>
+<body class="p-8">
+  <a href="/dashboard/<%= guildId %>" class="text-red-500">&larr; Back</a>
+  <h1 class="text-3xl font-bold mb-6 text-red-500">Automation Rules</h1>
+  <div class="card p-6 rounded-lg">
+    <h2 class="text-xl mb-4">Active Rules (<%= rules.length %>)</h2>
+    <% rules.forEach(r => { %>
+      <div class="mb-3 p-4 bg-black rounded">
+        <strong><%= r.name %></strong> - Trigger: <%= r.trigger %>
+        <span class="text-sm text-gray-400">(<%= r.enabled ? 'Enabled' : 'Disabled' %>)</span>
+      </div>
+    <% }); %>
+    <% if (rules.length === 0) { %>
+      <p class="text-gray-400">No automation rules yet. Create them with /automation create or expand the builder.</p>
+    <% } %>
+  </div>
+</body>
+</html>

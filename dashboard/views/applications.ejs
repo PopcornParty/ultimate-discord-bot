@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Applications - Ultimate Bot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body { background: #0a0a0a; color: #f5f5f5; } .card { background: #1a1a1a; border: 1px solid #333; }</style>
+</head>
+<body class="p-8">
+  <a href="/dashboard/<%= guildId %>" class="text-red-500">&larr; Back</a>
+  <h1 class="text-3xl font-bold mb-6 text-red-500">Application Management</h1>
+  <div class="card p-6 rounded-lg mb-6">
+    <h2 class="text-xl mb-4">Forms (<%= forms.length %>)</h2>
+    <% forms.forEach(f => { %>
+      <div class="mb-2 p-3 bg-black rounded"><%= f.name %> (<%= f.type %>)</div>
+    <% }); %>
+  </div>
+  <div class="card p-6 rounded-lg">
+    <h2 class="text-xl mb-4">Recent Applications</h2>
+    <% apps.forEach(a => { %>
+      <div class="mb-2 p-3 bg-black rounded flex justify-between">
+        <span><%= a.status %></span>
+        <span class="text-gray-400"><%= a.userId %></span>
+      </div>
+    <% }); %>
+  </div>
+</body>
+</html>
