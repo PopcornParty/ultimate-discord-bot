@@ -29,9 +29,11 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
 export async function handleApplicationModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
   const formId = interaction.customId.split('_')[2];
   const answers: Record<string, string> = {};
-  interaction.fields.fields.forEach((field, key) => {
-    answers[key] = field.value;
-  });
+  for (const [key, field] of interaction.fields.fields) {
+    if ('value' in field && typeof field.value === 'string') {
+      answers[key] = field.value;
+    }
+  }
 
   await client.prisma.application.create({
     data: {
