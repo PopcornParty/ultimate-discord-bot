@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bot Identity</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white">
+  <div class="max-w-2xl mx-auto p-6">
+    <a href="/dashboard/<%= guildId %>" class="text-red-400 hover:underline">&larr; Back</a>
+    <h1 class="text-2xl font-bold mt-4 mb-2">Bot Identity (this server only)</h1>
+    <p class="text-gray-400 text-sm mb-6">Nickname is per-server. Avatar URL is stored per-server; Discord applies guild-specific avatars where the API supports it. A global avatar change would affect all servers.</p>
+    <form method="POST" class="space-y-4 bg-gray-800 p-6 rounded-lg">
+      <div>
+        <label class="block text-sm mb-1">Bot Nickname</label>
+        <input type="text" name="botNickname" value="<%= guild?.botNickname || '' %>" maxlength="32" class="w-full bg-gray-700 rounded px-3 py-2" placeholder="Leave blank for default">
+      </div>
+      <div>
+        <label class="block text-sm mb-1">Avatar URL</label>
+        <input type="url" name="botAvatarUrl" value="<%= guild?.botAvatarUrl || '' %>" class="w-full bg-gray-700 rounded px-3 py-2">
+        <% if (guild?.botAvatarUrl) { %>
+          <img src="<%= guild.botAvatarUrl %>" alt="Preview" class="mt-2 w-16 h-16 rounded-full object-cover">
+        <% } %>
+      </div>
+      <div class="flex gap-3">
+        <button type="submit" class="bg-red-600 px-4 py-2 rounded">Save</button>
+        <button type="submit" name="reset" value="1" class="bg-gray-600 px-4 py-2 rounded">Reset</button>
+      </div>
+    </form>
+    <p class="mt-4 text-sm text-gray-400">Preview: appears as "<%= guild?.botNickname || 'Ultimate Bot' %>" in this server.</p>
+  </div>
+</body>
+</html>

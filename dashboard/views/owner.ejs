@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white">
+  <div class="max-w-4xl mx-auto p-6">
+    <h1 class="text-3xl font-bold mb-2">Owner Dashboard</h1>
+    <p class="text-gray-400 mb-6">Only visible to Discord ID 1438172505423478916.</p>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div class="bg-gray-800 p-4 rounded"><div class="text-2xl font-bold"><%= totalGuilds %></div><div class="text-sm text-gray-400">Servers</div></div>
+      <div class="bg-gray-800 p-4 rounded"><div class="text-2xl font-bold"><%= Math.floor(uptime / 60) %>m</div><div class="text-sm text-gray-400">Uptime</div></div>
+    </div>
+    <h2 class="text-xl font-semibold mb-3">Servers</h2>
+    <div class="space-y-2">
+      <% guilds.forEach(g => { %>
+        <div class="bg-gray-800 p-3 rounded flex justify-between">
+          <div><div class="font-medium"><%= g.name || g.id %></div><div class="text-xs text-gray-400">Nick: <%= g.botNickname || '(default)' %></div></div>
+          <a href="/dashboard/<%= g.id %>" class="text-red-400 text-sm">Manage</a>
+        </div>
+      <% }) %>
+    </div>
+    <p class="mt-8 text-xs text-gray-500">No tokens or secrets are displayed.</p>
+  </div>
+</body>
+</html>
