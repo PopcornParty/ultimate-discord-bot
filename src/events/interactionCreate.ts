@@ -1,4 +1,4 @@
-import { Events, Interaction, ChatInputCommandInteraction, ButtonInteraction, StringSelectMenuInteraction, ModalSubmitInteraction, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
+import { Events, Interaction, ButtonInteraction, StringSelectMenuInteraction, ModalSubmitInteraction, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import { UltimateClient } from '../client';
 import { isOwner } from '../constants';
 
@@ -11,17 +11,13 @@ export default {
         await interaction.reply({ content: 'Command not found.', ephemeral: true });
         return;
       }
-
       try {
         await command.execute(interaction, client);
       } catch (error) {
         console.error(error);
-        const errorMessage = { content: 'There was an error while executing this command!', ephemeral: true };
-        if (interaction.replied || interaction.deferred) {
-          await interaction.followUp(errorMessage);
-        } else {
-          await interaction.reply(errorMessage);
-        }
+        const msg = { content: 'There was an error while executing this command!', ephemeral: true };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(msg);
+        else await interaction.reply(msg);
       }
     } else if (interaction.isButton()) {
       await handleButton(interaction, client);
@@ -35,75 +31,77 @@ export default {
 
 async function handleButton(interaction: ButtonInteraction, client: UltimateClient) {
   const customId = interaction.customId;
-
   if (customId.startsWith('ticket_')) {
     const { handleTicketButton } = await import('../systems/tickets/handler');
     await handleTicketButton(interaction, client);
     return;
   }
-
   if (customId.startsWith('app_')) {
     const { handleApplicationButton } = await import('../systems/applications/handler');
     await handleApplicationButton(interaction, client);
     return;
   }
-
   if (customId.startsWith('role_')) {
     const { handleRoleButton } = await import('../systems/roles/handler');
     await handleRoleButton(interaction, client);
     return;
   }
-
   if (customId.startsWith('giveaway_')) {
     const { handleGiveawayButton } = await import('../systems/giveaways/handler');
     await handleGiveawayButton(interaction, client);
     return;
   }
-
   if (customId.startsWith('config_')) {
     await handleConfigButton(interaction, client);
     return;
   }
-
   await interaction.reply({ content: 'Unknown button interaction.', ephemeral: true });
 }
 
 async function handleSelectMenu(interaction: StringSelectMenuInteraction, client: UltimateClient) {
   const customId = interaction.customId;
-
   if (customId.startsWith('ticket_panel_')) {
     const { handleTicketSelect } = await import('../systems/tickets/handler');
     await handleTicketSelect(interaction, client);
     return;
   }
-
   if (customId.startsWith('role_select_')) {
     const { handleRoleSelect } = await import('../systems/roles/handler');
     await handleRoleSelect(interaction, client);
     return;
   }
-
   if (customId === 'config_section') {
     await handleConfigSelect(interaction, client);
     return;
   }
-
-  await interaction.reply({ content: 'Unknown select menu interaction.', ephemeral: true });
+  await interaction.reply({ content: 'Unknown select menu.', ephemeral: true });
 }
 
 async function handleModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
-  if (interaction.customId.startsWith('app_modal_')) {
+  const customId = interaction.customId;
+  if (customId.startsWith('ticket_modal_')) {
+    const { handleTicketModal } = await import('../systems/tickets/handler');
+    await handleTicketModal(interaction, client);
+    return;
+  }
+  if (customId.startsWith('app_modal_')) {
     const { handleApplicationModal } = await import('../systems/applications/handler');
     await handleApplicationModal(interaction, client);
     return;
   }
-
-  if (interaction.customId === 'config_identity_modal') {
+  if (customId === 'config_identity_modal') {
     await handleConfigModal(interaction, client);
     return;
   }
-
-  await interaction.reply({ content: 'Unknown modal interaction.', ephemeral: true });
+  if (customId === 'config_welcome_modal') {
+    await handleWelcomeModal(interaction, client);
+    return;
+  }
+  if (customId === 'config_mod_modal') {
+    await handleModModal(interaction, client);
+    return;
+  }
+  await interaction.reply({ content: 'Unknown modal.', ephemeral: true });
 }
 
 async function handleConfigButton(interaction: ButtonInteraction, client: UltimateClient) {
@@ -112,32 +110,36 @@ async function handleConfigButton(interaction: ButtonInteraction, client: Ultima
     await interaction.reply({ content: 'Missing permission.', ephemeral: true });
     return;
   }
-
   const action = interaction.customId.replace('config_', '');
 
   if (action === 'identity') {
-    const modal = new ModalBuilder()
-      .setCustomId('config_identity_modal')
-      .setTitle('Bot Identity');
-
-    const nickInput = new TextInputBuilder()
-      .setCustomId('nickname')
-      .setLabel('Bot Nickname (blank for default)')
-      .setStyle(TextInputStyle.Short)
-      .setRequired(false)
-      .setMaxLength(32);
-
-    const avatarInput = new TextInputBuilder()
-      .setCustomId('avatar_url')
-      .setLabel('Avatar URL (https, blank for default)')
-      .setStyle(TextInputStyle.Short)
-      .setRequired(false);
-
+    const modal = new ModalBuilder().setCustomId('config_identity_modal').setTitle('Bot Identity');
+    const nick = new TextInputBuilder().setCustomId('nickname').setLabel('Bot Nickname (blank for default)').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(32);
+    const avatar = new TextInputBuilder().setCustomId('avatar_url').setLabel('Avatar URL (https, blank for default)').setStyle(TextInputStyle.Short).setRequired(false);
     modal.addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(nickInput),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(avatarInput),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(nick),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(avatar),
     );
+    await interaction.showModal(modal);
+    return;
+  }
 
+  if (action === 'welcome') {
+    const modal = new ModalBuilder().setCustomId('config_welcome_modal').setTitle('Welcome Settings');
+    const ch = new TextInputBuilder().setCustomId('welcome_channel').setLabel('Welcome Channel ID').setStyle(TextInputStyle.Short).setRequired(false);
+    const msg = new TextInputBuilder().setCustomId('welcome_message').setLabel('Welcome Message').setStyle(TextInputStyle.Paragraph).setRequired(false);
+    modal.addComponents(
+      new ActionRowBuilder<TextInputBuilder>().addComponents(ch),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(msg),
+    );
+    await interaction.showModal(modal);
+    return;
+  }
+
+  if (action === 'moderation') {
+    const modal = new ModalBuilder().setCustomId('config_mod_modal').setTitle('Moderation Settings');
+    const ch = new TextInputBuilder().setCustomId('modlog_channel').setLabel('Mod Log Channel ID').setStyle(TextInputStyle.Short).setRequired(false);
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(ch));
     await interaction.showModal(modal);
     return;
   }
@@ -146,13 +148,13 @@ async function handleConfigButton(interaction: ButtonInteraction, client: Ultima
     const guild = await client.prisma.guild.findUnique({ where: { id: interaction.guildId! } });
     const embed = new EmbedBuilder()
       .setTitle('Current Settings')
-      .setDescription(`Nickname: ${guild?.botNickname || '(default)'}\nAvatar: ${guild?.botAvatarUrl || '(default)'}\nWelcome: ${guild?.welcomeChannelId ? `<#${guild.welcomeChannelId}>` : 'None'}\nMod log: ${guild?.modLogChannelId ? `<#${guild.modLogChannelId}>` : 'None'}`)
+      .setDescription(`Nickname: ${guild?.botNickname || '(default)'}\nAvatar URL: ${guild?.botAvatarUrl || '(default)'}\nWelcome: ${guild?.welcomeChannelId ? `<#${guild.welcomeChannelId}>` : 'None'}\nMod log: ${guild?.modLogChannelId ? `<#${guild.modLogChannelId}>` : 'None'}`)
       .setColor(0xff0000);
     await interaction.reply({ embeds: [embed], ephemeral: true });
     return;
   }
 
-  await interaction.reply({ content: `Config section: ${action}`, ephemeral: true });
+  await interaction.reply({ content: `Section ${action}.`, ephemeral: true });
 }
 
 async function handleConfigSelect(interaction: StringSelectMenuInteraction, client: UltimateClient) {
@@ -161,7 +163,6 @@ async function handleConfigSelect(interaction: StringSelectMenuInteraction, clie
     await interaction.reply({ content: 'Missing permission.', ephemeral: true });
     return;
   }
-
   const value = interaction.values[0];
 
   if (value === 'reset_identity') {
@@ -173,28 +174,61 @@ async function handleConfigSelect(interaction: StringSelectMenuInteraction, clie
       const me = interaction.guild?.members.me;
       if (me) await me.setNickname(null);
     } catch {}
-    await interaction.reply({ content: 'Bot identity reset to default for this server.', ephemeral: true });
+    await interaction.reply({ content: 'Bot identity reset to default for this server only.', ephemeral: true });
     return;
   }
 
-  await interaction.reply({ content: `Selected: ${value}`, ephemeral: true });
+  if (value === 'leveling') {
+    await client.prisma.guild.upsert({
+      where: { id: interaction.guildId! },
+      update: { levelEnabled: true },
+      create: { id: interaction.guildId!, name: interaction.guild?.name, levelEnabled: true },
+    });
+    await interaction.reply({ content: 'Leveling enabled for this server.', ephemeral: true });
+    return;
+  }
+
+  if (value === 'tickets') {
+    await interaction.reply({ content: 'Tickets are configured with /ticketpanel and the dashboard. Settings are per-server.', ephemeral: true });
+    return;
+  }
+
+  if (value === 'applications') {
+    await interaction.reply({ content: 'Applications are configured with /application and the dashboard.', ephemeral: true });
+    return;
+  }
+
+  if (value === 'autoroles') {
+    await interaction.reply({ content: 'Auto roles are stored in Guild.autoRoles. Set them via the dashboard or /joinroles.', ephemeral: true });
+    return;
+  }
+
+  await interaction.reply({ content: `Section ${value} selected.`, ephemeral: true });
 }
 
 async function handleConfigModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
-  if (interaction.customId !== 'config_identity_modal') return;
-
   const isBotOwner = isOwner(interaction.user.id);
   if (!isBotOwner && !interaction.memberPermissions?.has('ManageGuild')) {
     await interaction.reply({ content: 'Missing permission.', ephemeral: true });
     return;
   }
-
   const nickname = interaction.fields.getTextInputValue('nickname') || null;
   const avatarUrl = interaction.fields.getTextInputValue('avatar_url') || null;
 
-  await client.prisma.guild.update({
+  let validAvatar = avatarUrl;
+  if (avatarUrl) {
+    try {
+      const u = new URL(avatarUrl);
+      if (!['http:', 'https:'].includes(u.protocol)) validAvatar = null;
+    } catch {
+      validAvatar = null;
+    }
+  }
+
+  await client.prisma.guild.upsert({
     where: { id: interaction.guildId! },
-    data: { botNickname: nickname, botAvatarUrl: avatarUrl },
+    update: { botNickname: nickname, botAvatarUrl: validAvatar },
+    create: { id: interaction.guildId!, name: interaction.guild?.name, botNickname: nickname, botAvatarUrl: validAvatar },
   });
 
   try {
@@ -205,12 +239,49 @@ async function handleConfigModal(interaction: ModalSubmitInteraction, client: Ul
   }
 
   let note = '';
-  if (avatarUrl) {
-    note = '\nAvatar URL saved. Discord supports guild-specific member avatars where available; this setting is stored per-server and does not change the global bot avatar.';
-  }
+  if (avatarUrl && !validAvatar) note = '\nAvatar URL was invalid and not saved.';
+  else if (validAvatar) note = '\nAvatar URL stored. Discord does not always apply a guild-specific bot avatar from a URL. The global bot avatar is never changed.';
 
   await interaction.reply({
-    content: `Identity updated for this server.\nNickname: ${nickname || '(default)'}\nAvatar: ${avatarUrl || '(default)'}${note}`,
+    content: `Identity updated for this server only.\nNickname: ${nickname || '(default)'}\nAvatar: ${validAvatar || '(default)'}${note}`,
     ephemeral: true,
   });
+}
+
+async function handleWelcomeModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
+  const isBotOwner = isOwner(interaction.user.id);
+  if (!isBotOwner && !interaction.memberPermissions?.has('ManageGuild')) {
+    await interaction.reply({ content: 'Missing permission.', ephemeral: true });
+    return;
+  }
+  const channelId = interaction.fields.getTextInputValue('welcome_channel') || null;
+  const message = interaction.fields.getTextInputValue('welcome_message') || null;
+  await client.prisma.guild.upsert({
+    where: { id: interaction.guildId! },
+    update: { welcomeChannelId: channelId },
+    create: { id: interaction.guildId!, name: interaction.guild?.name, welcomeChannelId: channelId },
+  });
+  if (message) {
+    await client.prisma.guildSettings.upsert({
+      where: { guildId: interaction.guildId! },
+      update: { welcomeMessage: message },
+      create: { guildId: interaction.guildId!, welcomeMessage: message },
+    });
+  }
+  await interaction.reply({ content: `Welcome settings saved. Channel: ${channelId || '(none)'}`, ephemeral: true });
+}
+
+async function handleModModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
+  const isBotOwner = isOwner(interaction.user.id);
+  if (!isBotOwner && !interaction.memberPermissions?.has('ManageGuild')) {
+    await interaction.reply({ content: 'Missing permission.', ephemeral: true });
+    return;
+  }
+  const channelId = interaction.fields.getTextInputValue('modlog_channel') || null;
+  await client.prisma.guild.upsert({
+    where: { id: interaction.guildId! },
+    update: { modLogChannelId: channelId },
+    create: { id: interaction.guildId!, name: interaction.guild?.name, modLogChannelId: channelId },
+  });
+  await interaction.reply({ content: `Mod log channel set to ${channelId || '(none)'}`, ephemeral: true });
 }
