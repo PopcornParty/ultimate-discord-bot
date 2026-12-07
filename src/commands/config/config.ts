@@ -14,8 +14,9 @@ import { isOwner } from '../../constants';
 export default {
   data: new SlashCommandBuilder()
     .setName('config')
-    .setDescription('Configure the bot for this server')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+    .setDescription('Configure the bot for this server'),
+    // No defaultMemberPermissions so the permanent owner can always see and use the command.
+    // Permission checks are enforced inside execute and every interaction handler.
 
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
     const isBotOwner = isOwner(interaction.user.id);
@@ -38,9 +39,9 @@ export default {
 
     const embed = new EmbedBuilder()
       .setTitle(`Configuration for ${interaction.guild.name}`)
-      .setDescription('Select a section below to configure.')
+      .setDescription('Select a section below to configure. Changes are saved to the database and shared with the dashboard.')
       .addFields(
-        { name: 'Bot Identity', value: `Nickname: ${guild.botNickname || '(default)'}\nAvatar: ${guild.botAvatarUrl ? 'Custom set' : '(default)'}`, inline: true },
+        { name: 'Bot Identity', value: `Nickname: ${guild.botNickname || '(default)'}\nAvatar: ${guild.botAvatarUrl ? 'URL stored' : '(default)'}`, inline: true },
         { name: 'Welcome', value: guild.welcomeChannelId ? `<#${guild.welcomeChannelId}>` : 'Not set', inline: true },
         { name: 'Mod Log', value: guild.modLogChannelId ? `<#${guild.modLogChannelId}>` : 'Not set', inline: true },
       )
