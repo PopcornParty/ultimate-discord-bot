@@ -41,7 +41,9 @@ export class UltimateClient extends Client {
       const categoryPath = path.join(commandsPath, category);
       if (!fs.statSync(categoryPath).isDirectory()) continue;
 
-      const commandFiles = fs.readdirSync(categoryPath).filter(file => file.endsWith('.ts') || file.endsWith('.js'));
+      const commandFiles = fs.readdirSync(categoryPath).filter(
+        file => (file.endsWith('.ts') || file.endsWith('.js')) && !file.endsWith('.d.ts')
+      );
 
       for (const file of commandFiles) {
         const filePath = path.join(categoryPath, file);
@@ -55,7 +57,9 @@ export class UltimateClient extends Client {
 
   async loadEvents() {
     const eventsPath = path.join(__dirname, 'events');
-    const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith('.ts') || file.endsWith('.js'));
+    const eventFiles = fs.readdirSync(eventsPath).filter(
+      file => (file.endsWith('.ts') || file.endsWith('.js')) && !file.endsWith('.d.ts')
+    );
 
     for (const file of eventFiles) {
       const filePath = path.join(eventsPath, file);
