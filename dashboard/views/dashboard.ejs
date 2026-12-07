@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Ultimate Bot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0a0a0a; color: #f5f5f5; }
+    .sidebar { background: #111; }
+    .card { background: #1a1a1a; border: 1px solid #333; transition: all 0.2s; }
+    .card:hover { border-color: #ef4444; }
+  </style>
+</head>
+<body class="flex min-h-screen">
+  <aside class="sidebar w-64 p-4 border-r border-gray-800">
+    <h2 class="text-xl font-bold text-red-500 mb-6">ULTIMATE</h2>
+    <nav>
+      <a href="/dashboard" class="block py-2 px-4 hover:bg-gray-800 rounded">Overview</a>
+      <a href="/logout" class="block py-2 px-4 hover:bg-gray-800 rounded text-red-400">Logout</a>
+    </nav>
+  </aside>
+  <main class="flex-1 p-8">
+    <h1 class="text-3xl font-bold mb-6">Your Servers</h1>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <% guilds.forEach(guild => { %>
+        <% if (guild.permissions & 0x8) { %>
+          <a href="/dashboard/<%= guild.id %>" class="card p-6 rounded-lg block">
+            <h3 class="text-xl font-semibold"><%= guild.name %></h3>
+            <p class="text-gray-400 text-sm mt-2">Manage settings</p>
+          </a>
+        <% } %>
+      <% }); %>
+    </div>
+  </main>
+</body>
+</html>

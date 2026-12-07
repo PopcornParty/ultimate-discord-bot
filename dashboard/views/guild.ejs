@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guild Settings - Ultimate Bot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0a0a0a; color: #f5f5f5; }
+    .card { background: #1a1a1a; border: 1px solid #333; }
+    .stat { background: #111; }
+  </style>
+</head>
+<body class="p-8">
+  <a href="/dashboard" class="text-red-500 hover:underline mb-4 inline-block">&larr; Back</a>
+  <h1 class="text-3xl font-bold mb-8">Server Management</h1>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div class="stat p-6 rounded-lg">
+      <h3 class="text-gray-400">Open Tickets</h3>
+      <p class="text-4xl font-bold text-red-500"><%= stats.tickets %></p>
+    </div>
+    <div class="stat p-6 rounded-lg">
+      <h3 class="text-gray-400">Applications</h3>
+      <p class="text-4xl font-bold text-red-500"><%= stats.applications %></p>
+    </div>
+    <div class="stat p-6 rounded-lg">
+      <h3 class="text-gray-400">Warnings</h3>
+      <p class="text-4xl font-bold text-red-500"><%= stats.warnings %></p>
+    </div>
+  </div>
+
+  <div class="card p-6 rounded-lg mb-6">
+    <h2 class="text-2xl font-semibold mb-4">Quick Actions</h2>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <a href="/dashboard/<%= guildId %>/tickets" class="bg-red-600 hover:bg-red-700 py-3 rounded text-center block">Tickets</a>
+      <a href="/dashboard/<%= guildId %>/applications" class="bg-red-600 hover:bg-red-700 py-3 rounded text-center block">Applications</a>
+      <a href="/dashboard/<%= guildId %>/roles" class="bg-red-600 hover:bg-red-700 py-3 rounded text-center block">Roles</a>
+      <a href="/dashboard/<%= guildId %>/automation" class="bg-red-600 hover:bg-red-700 py-3 rounded text-center block">Automation</a>
+      <a href="/dashboard/<%= guildId %>/moderation" class="bg-red-600 hover:bg-red-700 py-3 rounded text-center block col-span-2 md:col-span-4">Moderation</a>
+    </div>
+  </div>
+
+  <div class="card p-6 rounded-lg">
+    <h2 class="text-2xl font-semibold mb-4">Settings</h2>
+    <p class="text-gray-400">Full configuration panels for tickets, applications, auto-mod, roles, welcome messages, and more will appear here. All settings persist in the database.</p>
+  </div>
+</body>
+</html>
