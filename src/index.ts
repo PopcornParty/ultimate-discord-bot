@@ -4,9 +4,18 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 async function main() {
+  if (!process.env.DISCORD_TOKEN) {
+    console.error('Missing DISCORD_TOKEN in environment. Copy .env.example to .env and fill in your values.');
+    process.exit(1);
+  }
+  if (!process.env.CLIENT_ID) {
+    console.error('Missing CLIENT_ID in environment.');
+    process.exit(1);
+  }
   try {
     await client.loadCommands();
     await client.loadEvents();
+    console.log(`Loaded ${client.commands.size} commands.`);
     await client.login(process.env.DISCORD_TOKEN);
     console.log('Bot is ready!');
   } catch (error) {
