@@ -10,7 +10,8 @@
     "deploy-commands": "ts-node src/utils/deploy-commands.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test": "npm run build && node --test tests/*.test.cjs"
   },
   "keywords": ["discord", "bot", "moderation", "tickets", "applications"],
   "author": "Ultimate Bot",

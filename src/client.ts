@@ -35,7 +35,7 @@ export class UltimateClient extends Client {
       const allowed = new Set([
         'general', 'moderation', 'tickets', 'applications', 'roles',
         'leveling', 'giveaways', 'suggestions', 'polls', 'info',
-        'config', 'welcome', 'logging'
+        'config', 'welcome', 'logging', 'fun', 'utility'
       ]);
       if (!allowed.has(category)) continue;
       const categoryPath = path.join(commandsPath, category);
