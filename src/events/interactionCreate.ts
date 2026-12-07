@@ -101,6 +101,18 @@ async function handleModal(interaction: ModalSubmitInteraction, client: Ultimate
     await handleModModal(interaction, client);
     return;
   }
+  if (customId === 'config_tickets_modal') {
+    await handleTicketsModal(interaction, client);
+    return;
+  }
+  if (customId === 'config_apps_modal') {
+    await handleAppsModal(interaction, client);
+    return;
+  }
+  if (customId === 'config_autoroles_modal') {
+    await handleAutoRolesModal(interaction, client);
+    return;
+  }
   await interaction.reply({ content: 'Unknown modal.', ephemeral: true });
 }
 
@@ -148,7 +160,7 @@ async function handleConfigButton(interaction: ButtonInteraction, client: Ultima
     const guild = await client.prisma.guild.findUnique({ where: { id: interaction.guildId! } });
     const embed = new EmbedBuilder()
       .setTitle('Current Settings')
-      .setDescription(`Nickname: ${guild?.botNickname || '(default)'}\nAvatar URL: ${guild?.botAvatarUrl || '(default)'}\nWelcome: ${guild?.welcomeChannelId ? `<#${guild.welcomeChannelId}>` : 'None'}\nMod log: ${guild?.modLogChannelId ? `<#${guild.modLogChannelId}>` : 'None'}`)
+      .setDescription(`Nickname: ${guild?.botNickname || '(default)'}\nAvatar URL: ${guild?.botAvatarUrl || '(default)'}\nWelcome: ${guild?.welcomeChannelId ? `<#${guild.welcomeChannelId}>` : 'None'}\nMod log: ${guild?.modLogChannelId ? `<#${guild.modLogChannelId}>` : 'None'}\nTicket category: ${guild?.ticketCategoryId || 'None'}\nApp channel: ${guild?.applicationChannelId || 'None'}\nAuto roles: ${guild?.autoRoles || 'None'}`)
       .setColor(0xff0000);
     await interaction.reply({ embeds: [embed], ephemeral: true });
     return;
@@ -166,15 +178,40 @@ async function handleConfigSelect(interaction: StringSelectMenuInteraction, clie
   const value = interaction.values[0];
 
   if (value === 'reset_identity') {
-    await client.prisma.guild.update({
+    await client.prisma.guild.upsert({
       where: { id: interaction.guildId! },
-      data: { botNickname: null, botAvatarUrl: null },
+      update: { botNickname: null, botAvatarUrl: null },
+      create: { id: interaction.guildId!, name: interaction.guild?.name },
     });
     try {
       const me = interaction.guild?.members.me;
       if (me) await me.setNickname(null);
     } catch {}
     await interaction.reply({ content: 'Bot identity reset to default for this server only.', ephemeral: true });
+    return;
+  }
+
+  if (value === 'tickets') {
+    const modal = new ModalBuilder().setCustomId('config_tickets_modal').setTitle('Ticket Settings');
+    const cat = new TextInputBuilder().setCustomId('ticket_category').setLabel('Ticket Category ID').setStyle(TextInputStyle.Short).setRequired(false);
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(cat));
+    await interaction.showModal(modal);
+    return;
+  }
+
+  if (value === 'applications') {
+    const modal = new ModalBuilder().setCustomId('config_apps_modal').setTitle('Application Settings');
+    const ch = new TextInputBuilder().setCustomId('app_channel').setLabel('Application Channel ID').setStyle(TextInputStyle.Short).setRequired(false);
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(ch));
+    await interaction.showModal(modal);
+    return;
+  }
+
+  if (value === 'autoroles') {
+    const modal = new ModalBuilder().setCustomId('config_autoroles_modal').setTitle('Auto Roles');
+    const roles = new TextInputBuilder().setCustomId('auto_roles').setLabel('Role IDs (comma-separated)').setStyle(TextInputStyle.Short).setRequired(false);
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(roles));
+    await interaction.showModal(modal);
     return;
   }
 
@@ -188,22 +225,7 @@ async function handleConfigSelect(interaction: StringSelectMenuInteraction, clie
     return;
   }
 
-  if (value === 'tickets') {
-    await interaction.reply({ content: 'Tickets are configured with /ticketpanel and the dashboard. Settings are per-server.', ephemeral: true });
-    return;
-  }
-
-  if (value === 'applications') {
-    await interaction.reply({ content: 'Applications are configured with /application and the dashboard.', ephemeral: true });
-    return;
-  }
-
-  if (value === 'autoroles') {
-    await interaction.reply({ content: 'Auto roles are stored in Guild.autoRoles. Set them via the dashboard or /joinroles.', ephemeral: true });
-    return;
-  }
-
-  await interaction.reply({ content: `Section ${value} selected.`, ephemeral: true });
+  await interaction.reply({ content: `Section ${value} selected. Configure further on the dashboard.`, ephemeral: true });
 }
 
 async function handleConfigModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
@@ -284,4 +306,50 @@ async function handleModModal(interaction: ModalSubmitInteraction, client: Ultim
     create: { id: interaction.guildId!, name: interaction.guild?.name, modLogChannelId: channelId },
   });
   await interaction.reply({ content: `Mod log channel set to ${channelId || '(none)'}`, ephemeral: true });
+}
+
+async function handleTicketsModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
+  const isBotOwner = isOwner(interaction.user.id);
+  if (!isBotOwner && !interaction.memberPermissions?.has('ManageGuild')) {
+    await interaction.reply({ content: 'Missing permission.', ephemeral: true });
+    return;
+  }
+  const categoryId = interaction.fields.getTextInputValue('ticket_category') || null;
+  await client.prisma.guild.upsert({
+    where: { id: interaction.guildId! },
+    update: { ticketCategoryId: categoryId },
+    create: { id: interaction.guildId!, name: interaction.guild?.name, ticketCategoryId: categoryId },
+  });
+  await interaction.reply({ content: `Ticket category set to ${categoryId || '(none)'}.`, ephemeral: true });
+}
+
+async function handleAppsModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
+  const isBotOwner = isOwner(interaction.user.id);
+  if (!isBotOwner && !interaction.memberPermissions?.has('ManageGuild')) {
+    await interaction.reply({ content: 'Missing permission.', ephemeral: true });
+    return;
+  }
+  const channelId = interaction.fields.getTextInputValue('app_channel') || null;
+  await client.prisma.guild.upsert({
+    where: { id: interaction.guildId! },
+    update: { applicationChannelId: channelId },
+    create: { id: interaction.guildId!, name: interaction.guild?.name, applicationChannelId: channelId },
+  });
+  await interaction.reply({ content: `Application channel set to ${channelId || '(none)'}.`, ephemeral: true });
+}
+
+async function handleAutoRolesModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
+  const isBotOwner = isOwner(interaction.user.id);
+  if (!isBotOwner && !interaction.memberPermissions?.has('ManageGuild')) {
+    await interaction.reply({ content: 'Missing permission.', ephemeral: true });
+    return;
+  }
+  const raw = interaction.fields.getTextInputValue('auto_roles') || '';
+  const roles = raw.split(',').map(s => s.trim()).filter(Boolean);
+  await client.prisma.guild.upsert({
+    where: { id: interaction.guildId! },
+    update: { autoRoles: JSON.stringify(roles) },
+    create: { id: interaction.guildId!, name: interaction.guild?.name, autoRoles: JSON.stringify(roles) },
+  });
+  await interaction.reply({ content: `Auto roles set: ${roles.length ? roles.join(', ') : '(none)'}.`, ephemeral: true });
 }
