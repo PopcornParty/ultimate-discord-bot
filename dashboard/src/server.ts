@@ -11,6 +11,11 @@ function isOwner(userId: string) { return userId === PERMANENT_OWNER_ID; }
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
+if (!process.env.DASHBOARD_SECRET) {
+  console.error('DASHBOARD_SECRET is required. Set a strong random secret in the environment.');
+  process.exit(1);
+}
+
 const app = express();
 const prisma = new PrismaClient();
 
@@ -21,9 +26,15 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(session({
-  secret: process.env.DASHBOARD_SECRET || (() => { console.error('DASHBOARD_SECRET not set'); process.exit(1); return ''; })(),
+  secret: process.env.DASHBOARD_SECRET,
   resave: false,
   saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  },
 }));
 
 app.use(passport.initialize());
@@ -124,24 +135,89 @@ app.get('/dashboard/:guildId/moderation', ensureGuildAccess, async (req: any, re
 app.get('/dashboard/:guildId/identity', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const guild = await prisma.guild.findUnique({ where: { id: guildId } });
-  res.render('identity', { user: req.user, guildId, guild, saved: req.query.saved });
+  res.render('identity', {
+    user: req.user,
+    guildId,
+    guild,
+    saved: req.query.saved,
+    applied: req.query.applied,
+    error: req.query.error,
+  });
 });
 
 app.post('/dashboard/:guildId/identity', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const { botNickname, botAvatarUrl, reset } = req.body;
+
+  await prisma.guild.upsert({
+    where: { id: guildId },
+    update: {},
+    create: { id: guildId, name: 'Unknown' },
+  });
+
+  let nickname: string | null = null;
+  let avatarUrl: string | null = null;
+  let error: string | null = null;
+
   if (reset) {
-    await prisma.guild.update({ where: { id: guildId }, data: { botNickname: null, botAvatarUrl: null } });
-  } else {
     await prisma.guild.update({
       where: { id: guildId },
-      data: {
-        botNickname: botNickname || null,
-        botAvatarUrl: botAvatarUrl || null,
-      },
+      data: { botNickname: null, botAvatarUrl: null },
     });
+  } else {
+    nickname = (botNickname || '').trim() || null;
+    avatarUrl = (botAvatarUrl || '').trim() || null;
+
+    if (avatarUrl) {
+      try {
+        const u = new URL(avatarUrl);
+        if (!['http:', 'https:'].includes(u.protocol)) {
+          error = 'Avatar URL must use http or https.';
+          avatarUrl = null;
+        }
+      } catch {
+        error = 'Invalid avatar URL.';
+        avatarUrl = null;
+      }
+    }
+
+    if (!error) {
+      await prisma.guild.update({
+        where: { id: guildId },
+        data: { botNickname: nickname, botAvatarUrl: avatarUrl },
+      });
+    }
   }
-  res.redirect(`/dashboard/${guildId}/identity?saved=1`);
+
+  let discordApplied = false;
+  if (!error && process.env.DISCORD_TOKEN && process.env.CLIENT_ID) {
+    try {
+      const nickValue = reset ? null : nickname;
+      const resp = await fetch(
+        `https://discord.com/api/v10/guilds/${guildId}/members/${process.env.CLIENT_ID}`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bot ${process.env.DISCORD_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ nick: nickValue }),
+        }
+      );
+      discordApplied = resp.ok;
+      if (!resp.ok) {
+        console.error('Discord nickname update failed:', resp.status, await resp.text());
+      }
+    } catch (err) {
+      console.error('Failed to call Discord API for nickname:', err);
+    }
+  }
+
+  const qs = new URLSearchParams();
+  if (error) qs.set('error', error);
+  else qs.set('saved', '1');
+  if (discordApplied) qs.set('applied', '1');
+  res.redirect(`/dashboard/${guildId}/identity?${qs.toString()}`);
 });
 
 app.get('/owner', ensureAuth, async (req: any, res) => {
