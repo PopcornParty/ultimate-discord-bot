@@ -30,11 +30,19 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
   }
 
   const guild = interaction.guild!;
+  const guildRecord = await client.prisma.guild.findUnique({ where: { id: guildId } });
+  let parentId: string | null = null;
+  if (guildRecord?.ticketCategoryId) {
+    const cat = await guild.channels.fetch(guildRecord.ticketCategoryId).catch(() => null);
+    if (cat && cat.type === ChannelType.GuildCategory) parentId = cat.id;
+  }
+
   const channelName = `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now().toString().slice(-4)}`;
 
   const channel = await guild.channels.create({
     name: channelName,
     type: ChannelType.GuildText,
+    parent: parentId,
     permissionOverwrites: [
       {
         id: guild.roles.everyone.id,
@@ -73,13 +81,13 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
   );
 
   await channel.send({ content: `${interaction.user}`, embeds: [embed], components: [row] });
-
   await interaction.reply({ content: `Ticket created: ${channel}`, ephemeral: true });
 }
 
 export async function handleTicketButton(interaction: ButtonInteraction, client: UltimateClient) {
-  const [_, action, ticketId] = interaction.customId.split('_');
-
+  const parts = interaction.customId.split('_');
+  const action = parts[1];
+  const ticketId = parts[2];
   const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
   if (!ticket) {
     await interaction.reply({ content: 'Ticket not found.', ephemeral: true });
@@ -87,29 +95,16 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
   }
 
   if (action === 'claim') {
-    if (ticket.claimedBy) {
-      await interaction.reply({ content: 'This ticket is already claimed.', ephemeral: true });
-      return;
-    }
-    await client.prisma.ticket.update({
-      where: { id: ticketId },
-      data: { claimedBy: interaction.user.id, status: 'claimed' },
-    });
-    await interaction.reply({ content: `Ticket claimed by ${interaction.user}.` });
+    await client.prisma.ticket.update({ where: { id: ticketId }, data: { status: 'claimed', claimedBy: interaction.user.id } });
+    await interaction.reply({ content: `Ticket claimed by ${interaction.user}.`, ephemeral: false });
   } else if (action === 'close') {
-    await client.prisma.ticket.update({
-      where: { id: ticketId },
-      data: { status: 'closed', closedAt: new Date() },
-    });
-    const channel = interaction.channel;
-    if (channel && 'send' in channel) {
-      await channel.send({ content: `Ticket closed by ${interaction.user}. This channel will be deleted in 10 seconds.` });
-      setTimeout(() => channel.delete().catch(() => {}), 10000);
-    }
-    await interaction.reply({ content: 'Ticket closed.', ephemeral: true });
+    await client.prisma.ticket.update({ where: { id: ticketId }, data: { status: 'closed' } });
+    await interaction.channel?.delete().catch(() => {});
+  } else {
+    await interaction.reply({ content: 'Unknown ticket action.', ephemeral: true });
   }
 }
 
 export async function handleTicketModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
-  await interaction.reply({ content: 'Ticket created with your responses.', ephemeral: true });
+  await interaction.reply({ content: 'Ticket modal received.', ephemeral: true });
 }
