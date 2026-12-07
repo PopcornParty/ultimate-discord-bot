@@ -1,54 +1,62 @@
 # Ultimate Discord Bot
 
-A production-ready Discord management bot with tickets, applications, moderation, leveling, giveaways, and a secure web dashboard.
+## Current Status
 
-## Status
+This repository contains a Discord bot with a web dashboard. The following is an honest description of what is implemented.
 
-Core systems are implemented and the project is structured for clean builds.
+### Implemented and loaded
 
-- **Commands**: Core categories loaded (under Discord's 100 global command limit). Placeholder `extra/` commands are not loaded.
-- **Database**: Full Prisma schema with models for Guild, Tickets, Applications, Cases, Levels, Giveaways, Suggestions, Roles, Economy, etc.
-- **Dashboard**: OAuth2 with server-level administrator permission checks. No insecure default session secret.
-- **Missing files fixed**: `src/systems/roles/handler.ts` created.
+The bot loads commands only from these categories (see `src/client.ts`):
 
-## Setup
+- general, moderation, tickets, applications, roles
+- leveling, giveaways, suggestions, polls, info
+- config, welcome, logging
+
+Core systems present:
+
+- Ticket system with panels, buttons, modals, claim/close (handler in `src/systems/tickets/handler.ts`)
+- Application system with forms and review (handler in `src/systems/applications/handler.ts`)
+- Reaction and button roles (handler in `src/systems/roles/handler.ts`)
+- Per-server bot nickname via Discord REST API (dashboard identity page)
+- Permanent owner ID `1438172505423478916` with bypass
+- Discord OAuth dashboard with guild access checks
+- Shared Prisma models for settings
+- `/config` command with identity, welcome, and moderation modals that write to the database
+
+### Not loaded / not genuine
+
+- `src/commands/extra/` contains ~200 files that only reply with a success message. They are **not loaded** by the client and should be treated as removed or non-functional. Do not rely on them.
+
+### Build status
+
+In the development environment used to prepare this repository:
+
+- `npm install` repeatedly hung or was killed before completing.
+- TypeScript (`tsc --version`) was successfully run once after a manual package extract (v5.6.3).
+- Prisma client generation was not completed because the Prisma CLI package could not be fully installed.
+- A full `tsc` build of the project has not been successfully completed in this environment.
+
+### Setup (for a machine with a working npm)
 
 ```bash
-cp .env.example .env
-# Fill in DISCORD_TOKEN, CLIENT_ID, CLIENT_SECRET, DASHBOARD_SECRET, etc.
-
 npm install
 npx prisma generate
 npx prisma db push
 npm run build
+npm run deploy-commands
 npm start
+```
 
-# Dashboard (separate terminal)
+Dashboard:
+
+```bash
 cd dashboard && npm install && npm run dev
 ```
 
-## Required environment variables
+Required environment variables are listed in `.env.example`. `DASHBOARD_SECRET` is mandatory; the dashboard exits if it is missing.
 
-- `DISCORD_TOKEN`
-- `CLIENT_ID`
-- `CLIENT_SECRET`
-- `DATABASE_URL` (e.g. `file:./dev.db`)
-- `DASHBOARD_SECRET` (strong random string)
-- `REDIRECT_URI`
-- `DASHBOARD_PORT` (optional, default 3000)
+### Limitations
 
-Missing required variables cause a clear error on startup.
-
-## Features that work
-
-- Moderation (ban, kick, warn, timeout, purge, slowmode) with case logging
-- Ticket panels, private channels, claim/close
-- Application forms, modal submission, review
-- Button/reaction roles
-- Welcome/goodbye messages
-- Leveling on messages
-- Giveaways with button entry
-- Suggestions and polls
-- Secure dashboard with guild permission verification
-
-See `docs/` for more details.
+- Guild-specific bot avatar from a URL is stored and previewed only. Discord does not reliably apply it. The global bot avatar is never changed.
+- Full TypeScript compilation and automated test suite have not been verified in the environment where this was prepared.
+- Live Discord testing requires a real bot token and the bot to be invited to servers.
