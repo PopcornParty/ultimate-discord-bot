@@ -20,6 +20,8 @@ model Guild {
   autoRoles         String?
   levelEnabled      Boolean  @default(true)
   economyEnabled    Boolean  @default(true)
+  botNickname       String?
+  botAvatarUrl      String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
