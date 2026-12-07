@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Guild {
+  id                String   @id
+  name              String?
+  prefix            String   @default("/")
+  modLogChannelId   String?
+  welcomeChannelId  String?
+  goodbyeChannelId  String?
+  ticketCategoryId  String?
+  applicationChannelId String?
+  staffRoleIds      String?
+  autoRoles         String?
+  levelEnabled      Boolean  @default(true)
+  economyEnabled    Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  settings          GuildSettings?
+  tickets           Ticket[]
+  applications      Application[]
+  warnings          Warning[]
+  cases             Case[]
+  levels            Level[]
+  giveaways         Giveaway[]
+  suggestions       Suggestion[]
+  automations       Automation[]
+  reactionRoles     ReactionRole[]
+  buttonRoles       ButtonRole[]
+  panels            TicketPanel[]
+  appForms          ApplicationForm[]
+  economy           Economy[]
+  customCommands    CustomCommand[]
+  levelRewards      LevelReward[]
+}
