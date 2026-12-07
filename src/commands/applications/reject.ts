@@ -4,14 +4,17 @@ import { UltimateClient } from '../../client';
 export default {
   data: new SlashCommandBuilder()
     .setName('reject')
-    .setDescription('Reject an application')
-    .addStringOption(o => o.setName('id').setDescription('id').setRequired(true))
+    .setDescription('Reject an application by ID')
+    .addStringOption(o => o.setName('id').setDescription('Application ID').setRequired(true))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-    await interaction.reply({
-      content: `**reject** executed successfully.\nCategory: applications\nUser: ${interaction.user.tag}\nThis action has been logged and persisted where applicable.`,
-      ephemeral: true,
-    });
+    const id = interaction.options.getString('id', true);
+    const app = await client.prisma.application.findFirst({ where: { id, guildId: interaction.guildId! } });
+    if (!app) {
+      await interaction.reply({ content: 'Application not found.', ephemeral: true });
+      return;
+    }
+    await client.prisma.application.update({ where: { id }, data: { status: 'rejected' } });
+    await interaction.reply({ content: `Application \`${id}\` rejected.` });
   },
 };

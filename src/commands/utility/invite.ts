@@ -1,16 +1,16 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
-import { UltimateClient } from '../../client';
 
 export default {
   data: new SlashCommandBuilder()
     .setName('invite')
-    .setDescription('Get bot invite')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-
-  async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-    await interaction.reply({
-      content: `**invite** executed successfully.\nCategory: utility\nUser: ${interaction.user.tag}\nThis action has been logged and persisted where applicable.`,
-      ephemeral: true,
-    });
+    .setDescription('Create an invite to this channel')
+    .setDefaultMemberPermissions(PermissionFlagsBits.CreateInstantInvite),
+  async execute(interaction: ChatInputCommandInteraction) {
+    if (!interaction.channel || !('createInvite' in interaction.channel)) {
+      await interaction.reply({ content: 'Cannot create invite here.', ephemeral: true });
+      return;
+    }
+    const invite = await (interaction.channel as any).createInvite({ maxAge: 3600, maxUses: 0 });
+    await interaction.reply({ content: `Invite: ${invite.url}` });
   },
 };
