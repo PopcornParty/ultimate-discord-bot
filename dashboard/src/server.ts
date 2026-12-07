@@ -18,7 +18,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(session({
-  secret: process.env.DASHBOARD_SECRET || 'change-me',
+  secret: process.env.DASHBOARD_SECRET || (() => { console.error('DASHBOARD_SECRET not set'); process.exit(1); return ''; })(),
   resave: false,
   saveUninitialized: false,
 }));
@@ -51,6 +51,17 @@ function ensureAuth(req: any, res: any, next: any) {
   res.redirect('/');
 }
 
+function ensureGuildAccess(req: any, res: any, next: any) {
+  if (!req.isAuthenticated()) return res.redirect('/');
+  const guildId = req.params.guildId;
+  const guilds = req.user?.guilds || [];
+  const hasAccess = guilds.some((g: any) => g.id === guildId && (g.permissions & 0x8));
+  if (!hasAccess) {
+    return res.status(403).send('You do not have administrator access to this server.');
+  }
+  next();
+}
+
 app.get('/', (req, res) => {
   res.render('index', { user: req.user });
 });
@@ -60,7 +71,7 @@ app.get('/dashboard', ensureAuth, async (req: any, res) => {
   res.render('dashboard', { user: req.user, guilds });
 });
 
-app.get('/dashboard/:guildId', ensureAuth, async (req: any, res) => {
+app.get('/dashboard/:guildId', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const guild = await prisma.guild.findUnique({ where: { id: guildId }, include: { settings: true } });
   if (!guild) {
@@ -74,33 +85,33 @@ app.get('/dashboard/:guildId', ensureAuth, async (req: any, res) => {
   res.render('guild', { user: req.user, guildId, guild, stats });
 });
 
-app.get('/dashboard/:guildId/tickets', ensureAuth, async (req: any, res) => {
+app.get('/dashboard/:guildId/tickets', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const panels = await prisma.ticketPanel.findMany({ where: { guildId } });
   const tickets = await prisma.ticket.findMany({ where: { guildId }, take: 50, orderBy: { createdAt: 'desc' } });
   res.render('tickets', { user: req.user, guildId, panels, tickets });
 });
 
-app.get('/dashboard/:guildId/applications', ensureAuth, async (req: any, res) => {
+app.get('/dashboard/:guildId/applications', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const forms = await prisma.applicationForm.findMany({ where: { guildId } });
   const apps = await prisma.application.findMany({ where: { guildId }, take: 50, orderBy: { createdAt: 'desc' } });
   res.render('applications', { user: req.user, guildId, forms, apps });
 });
 
-app.get('/dashboard/:guildId/roles', ensureAuth, async (req: any, res) => {
+app.get('/dashboard/:guildId/roles', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const guild = await prisma.guild.findUnique({ where: { id: guildId } });
   res.render('roles', { user: req.user, guildId, guild });
 });
 
-app.get('/dashboard/:guildId/automation', ensureAuth, async (req: any, res) => {
+app.get('/dashboard/:guildId/automation', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const rules = await prisma.automation.findMany({ where: { guildId } });
   res.render('automation', { user: req.user, guildId, rules });
 });
 
-app.get('/dashboard/:guildId/moderation', ensureAuth, async (req: any, res) => {
+app.get('/dashboard/:guildId/moderation', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const settings = await prisma.guildSettings.findUnique({ where: { guildId } });
   res.render('moderation', { user: req.user, guildId, settings });
