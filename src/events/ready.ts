@@ -1,5 +1,6 @@
 import { Events } from 'discord.js';
 import { UltimateClient } from '../client';
+import { applyGuildIdentity } from '../utils/identity';
 
 export default {
   name: Events.ClientReady,
@@ -7,5 +8,10 @@ export default {
   async execute(client: UltimateClient) {
     console.log(`Logged in as ${client.user?.tag}!`);
     console.log(`Serving ${client.guilds.cache.size} guilds`);
+
+    for (const guild of client.guilds.cache.values()) {
+      const me = guild.members.me;
+      await applyGuildIdentity(client, guild.id, me);
+    }
   },
 };
