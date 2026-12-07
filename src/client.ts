@@ -32,6 +32,13 @@ export class UltimateClient extends Client {
     const categories = fs.readdirSync(commandsPath);
 
     for (const category of categories) {
+      // Only load categories with real implementations to stay under Discord's 100 global command limit
+      const allowed = new Set([
+        'general', 'moderation', 'tickets', 'applications', 'roles',
+        'leveling', 'giveaways', 'suggestions', 'polls', 'info',
+        'config', 'welcome', 'logging'
+      ]);
+      if (!allowed.has(category)) continue;
       const categoryPath = path.join(commandsPath, category);
       if (!fs.statSync(categoryPath).isDirectory()) continue;
 
@@ -71,6 +78,10 @@ export class UltimateClient extends Client {
     const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN!);
 
     try {
+      if (commands.length > 100) {
+        console.warn(`Warning: ${commands.length} commands exceeds Discord's 100 global command limit. Only the first 100 will be deployed.`);
+        commands.splice(100);
+      }
       console.log(`Started refreshing ${commands.length} application (/) commands.`);
       await rest.put(
         Routes.applicationCommands(process.env.CLIENT_ID!),
