@@ -157,6 +157,7 @@ model Warning {
   userId    String
   moderatorId String
   reason    String?
+  caseId    Int?
   createdAt DateTime @default(now())
 }
 
@@ -179,6 +180,7 @@ model Level {
   xp        Int    @default(0)
   level     Int    @default(0)
   messages  Int    @default(0)
+  lastMessage DateTime?
   @@unique([guildId, userId])
 }
 
