@@ -291,3 +291,14 @@ model StaffStrike {
   createdAt   DateTime @default(now())
   @@index([guildId, userId, active])
 }
+
+model StaffCheck {
+  id        String   @id @default(cuid())
+  guildId   String
+  channelId String
+  messageId String?
+  dueAt     DateTime
+  completed String   @default("[]")
+  createdAt DateTime @default(now())
+  @@index([guildId, dueAt])
+}
