@@ -39,7 +39,7 @@ function hasTicketStaffAccess(
   const member = interaction.member;
   if (!member || !('roles' in member)) return false;
   const roles = member.roles;
-  const hasRole = (roleId?: string) => {
+  const hasRole = (roleId?: string | null) => {
     if (!roleId) return false;
     return Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId);
   };
