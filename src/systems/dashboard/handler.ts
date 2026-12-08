@@ -81,7 +81,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     return;
   }
 
-  if (action.startsWith('form_')) {
+  if (['form_builder', 'form_staff', 'form_partner'].includes(action)) {
     const type = action.slice('form_'.length) as 'builder' | 'staff' | 'partner';
     const form = cfg.appForms?.[type];
     if (!form) {
@@ -190,6 +190,11 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
 export async function handleDashboardSelect(interaction: StringSelectMenuInteraction, client: UltimateClient) {
   if (!isOwner(interaction.user.id)) return deny(interaction);
   const value = interaction.values[0];
+  if (interaction.customId === 'dash_form_type') {
+    (interaction as any).customId = `dash_form_${value}`;
+    await handleDashboardButton(interaction as any, client);
+    return;
+  }
   (interaction as any).customId = `dash_${value}`;
   await handleDashboardButton(interaction as any, client);
 }
@@ -226,7 +231,45 @@ export async function handleDashboardChannelSelect(interaction: any, client: Ult
 
 export async function handleDashboardModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
   if (!isOwner(interaction.user.id)) return deny(interaction);
-  if (interaction.customId.startsWith('dash_form_modal_')) {\n    const [, , , mode, type] = interaction.customId.split('_');\n    const cfg = await getDashboardConfig(client, interaction.guildId!);\n    const form = cfg.appForms?.[type];\n    if (!form) { await interaction.reply({ content: 'Application form not found.', ephemeral: true }); return; }\n    if (mode === 'details') {\n      form.title = interaction.fields.getTextInputValue('title').trim().slice(0, 45);\n      form.description = interaction.fields.getTextInputValue('description').trim().slice(0, 300);\n    } else {\n      const label = interaction.fields.getTextInputValue('label').trim();\n      const style = interaction.fields.getTextInputValue('style').trim().toLowerCase();\n      const required = interaction.fields.getTextInputValue('required').trim().toLowerCase();\n      if (!label || !['short', 'paragraph'].includes(style) || !['yes', 'no'].includes(required)) {\n        await interaction.reply({ content: 'Invalid values. Style must be short or paragraph, and required must be yes or no.', ephemeral: true });\n        return;\n      }\n      const question = { label, style: style as 'short' | 'paragraph', required: required === 'yes' };\n      if (mode === 'edit') form.questions[form.questions.length - 1] = question;\n      else {\n        if (form.questions.length >= 25) { await interaction.reply({ content: 'Discord application forms are limited to 25 questions.', ephemeral: true }); return; }\n        form.questions.push(question);\n      }\n    }\n    await saveDashboardConfig(client, interaction.guildId!, cfg);\n    await interaction.reply({ content: 'Application form saved. Open /dashboard → Applications → Forms to see the updated form.', ephemeral: true });\n    return;\n  }\n  if (interaction.customId === 'dash_add_category_modal') {
+  if (interaction.customId.startsWith('dash_form_modal_')) {
+    const [, , , mode, type] = interaction.customId.split('_');
+    const cfg = await getDashboardConfig(client, interaction.guildId!);
+    const form = cfg.appForms?.[type];
+    if (!form) {
+      await interaction.reply({ content: 'Application form not found.', ephemeral: true });
+      return;
+    }
+    if (mode === 'details') {
+      form.title = interaction.fields.getTextInputValue('title').trim().slice(0, 45);
+      form.description = interaction.fields.getTextInputValue('description').trim().slice(0, 300);
+    } else {
+      const label = interaction.fields.getTextInputValue('label').trim();
+      const style = interaction.fields.getTextInputValue('style').trim().toLowerCase();
+      const required = interaction.fields.getTextInputValue('required').trim().toLowerCase();
+      if (!label || !['short', 'paragraph'].includes(style) || !['yes', 'no'].includes(required)) {
+        await interaction.reply({ content: 'Invalid values. Style must be short or paragraph, and required must be yes or no.', ephemeral: true });
+        return;
+      }
+      const question = { label, style: style as 'short' | 'paragraph', required: required === 'yes' };
+      if (mode === 'edit') {
+        if (!form.questions.length) {
+          await interaction.reply({ content: 'There is no question to edit.', ephemeral: true });
+          return;
+        }
+        form.questions[form.questions.length - 1] = question;
+      } else {
+        if (form.questions.length >= 25) {
+          await interaction.reply({ content: 'Discord application forms are limited to 25 questions.', ephemeral: true });
+          return;
+        }
+        form.questions.push(question);
+      }
+    }
+    await saveDashboardConfig(client, interaction.guildId!, cfg);
+    await interaction.reply({ content: 'Application form saved. Reopen /dashboard → Application Form Builder to see the changes.', ephemeral: true });
+    return;
+  }
+  if (interaction.customId === 'dash_add_category_modal') {
     const name = interaction.fields.getTextInputValue('name');
     const description = interaction.fields.getTextInputValue('description') || '';
     const cfg = await getDashboardConfig(client, interaction.guildId!);
