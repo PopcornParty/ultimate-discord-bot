@@ -89,7 +89,10 @@ app.get('/dashboard/:guildId', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   let guild = await prisma.guild.findUnique({ where: { id: guildId }, include: { settings: true } });
   if (!guild) {
-    guild = await prisma.guild.create({ data: { id: guildId, name: 'Unknown' } });
+    guild = await prisma.guild.create({
+      data: { id: guildId, name: 'Unknown' },
+      include: { settings: true },
+    });
   }
   const stats = {
     tickets: await prisma.ticket.count({ where: { guildId } }),

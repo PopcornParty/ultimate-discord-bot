@@ -2,7 +2,7 @@ name: Build bot for low-memory hosting
 
 on:
   push:
-    branches: [main]
+    branches: [main, discord-dashboard-command]
   workflow_dispatch:
 
 permissions:
@@ -34,19 +34,17 @@ jobs:
         env:
           DATABASE_URL: file:./dev.db
 
-      - name: Compile TypeScript
-        run: |
-          npm run build
-          npx tsc -p dashboard/tsconfig.json
+      - name: Compile Discord bot
+        run: npm run build
 
-      - name: Commit compiled files and initialized database
+      - name: Commit compiled bot files and initialized database
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist/ dashboard/dist/ prisma/dev.db
+          git add -f dist/ prisma/dev.db
           if git diff --cached --quiet; then
             echo "Compiled output and database are already up to date."
           else
-            git commit -m "Build bot and initialize SQLite database"
+            git commit -m "Build Discord bot and initialize SQLite database"
             git push
           fi
