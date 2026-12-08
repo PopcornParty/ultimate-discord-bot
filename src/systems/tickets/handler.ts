@@ -109,6 +109,7 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
 
   const cfg = await getDashboardConfig(client, ticket.guildId);
   const isStaff = isOwner(interaction.user.id) ||
+    (ticket.staffRoleId && interaction.member && 'roles' in interaction.member && (interaction.member.roles as any).cache?.has(ticket.staffRoleId)) ||
     (cfg.staffRoleId && interaction.member && 'roles' in interaction.member && (interaction.member.roles as any).cache?.has(cfg.staffRoleId)) ||
     (cfg.ticketManagerRoleId && interaction.member && 'roles' in interaction.member && (interaction.member.roles as any).cache?.has(cfg.ticketManagerRoleId)) ||
     (ticket.type === 'spawner' && cfg.spawnerRoleId && interaction.member && 'roles' in interaction.member && (interaction.member.roles as any).cache?.has(cfg.spawnerRoleId));
@@ -229,6 +230,7 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
     const cfg = ticket ? await getDashboardConfig(client, ticket.guildId) : null;
     const memberRoles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
     const allowed = isOwner(interaction.user.id) || Boolean(cfg && (
+      (ticket?.staffRoleId && memberRoles?.has(ticket.staffRoleId)) ||
       (cfg.staffRoleId && memberRoles?.has(cfg.staffRoleId)) ||
       (cfg.ticketManagerRoleId && memberRoles?.has(cfg.ticketManagerRoleId)) ||
       (ticket?.type === 'spawner' && cfg.spawnerRoleId && memberRoles?.has(cfg.spawnerRoleId))
@@ -260,6 +262,7 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
     const cfg = await getDashboardConfig(client, ticket.guildId);
     const roles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
     const allowed = isOwner(interaction.user.id) || Boolean(
+      (ticket.staffRoleId && roles?.has(ticket.staffRoleId)) ||
       (cfg.staffRoleId && roles?.has(cfg.staffRoleId)) ||
       (cfg.ticketManagerRoleId && roles?.has(cfg.ticketManagerRoleId)) ||
       (ticket.type === 'spawner' && cfg.spawnerRoleId && roles?.has(cfg.spawnerRoleId))
