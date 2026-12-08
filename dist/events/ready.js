@@ -9,6 +9,11 @@ exports.default = {
         console.log(`Logged in as ${client.user?.tag}!`);
         console.log(`Serving ${client.guilds.cache.size} guilds`);
         for (const guild of client.guilds.cache.values()) {
+            await client.prisma.guild.upsert({
+                where: { id: guild.id },
+                create: { id: guild.id, name: guild.name },
+                update: { name: guild.name },
+            });
             const me = guild.members.me;
             await (0, identity_1.applyGuildIdentity)(client, guild.id, me);
         }
