@@ -32,7 +32,7 @@ function ticketControls(ticketId: string) {
 
 function hasTicketStaffAccess(
   interaction: ButtonInteraction | ModalSubmitInteraction,
-  ticket: { type: string; staffRoleId: string | null },
+  ticket: { type: string; staffRoleId: string | null | undefined },
   cfg: Awaited<ReturnType<typeof getDashboardConfig>>,
 ): boolean {
   if (isOwner(interaction.user.id)) return true;
