@@ -99,7 +99,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     }
     const embed = new EmbedBuilder()
       .setTitle(`Application Form: ${form.title}`)
-      .setDescription(`${form.description}\\n\\n**Status:** ${form.enabled ? 'Enabled' : 'Disabled'}\\n**Questions:** ${form.questions.length}\\n\\n${form.questions.map((q, i) => `**${i + 1}.** ${q.label} — ${q.style}, ${q.required ? 'required' : 'optional'}`).join('\\n') || 'No questions yet.'}`)
+      .setDescription(`${form.description}\n\n**Status:** ${form.enabled ? 'Enabled' : 'Disabled'}\n**Questions:** ${form.questions.length}\n\n${form.questions.map((q, i) => `**${i + 1}.** ${q.label} — ${q.style}, ${q.required ? 'required' : 'optional'}`).join('\n') || 'No questions yet.'}`)
       .setColor(0xff0000);
     const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId(`dash_form_add_${type}`).setLabel('Add Question').setStyle(ButtonStyle.Success),
@@ -235,7 +235,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const cats = cfg.ticketCategories || [];
     const embed = new EmbedBuilder()
       .setTitle('Ticket Categories')
-      .setDescription(cats.map(c => `**${c.name}** (${c.id}) — ${c.special === 'spawner' ? 'Spawner Team role' : c.staffRoleId ? `<@&${c.staffRoleId}>` : 'Global staff role'}`).join('\\n') || 'None')
+      .setDescription(cats.map(c => `**${c.name}** (${c.id}) — ${c.special === 'spawner' ? 'Spawner Team role' : c.staffRoleId ? `<@&${c.staffRoleId}>` : 'Global staff role'}`).join('\n') || 'None')
       .setColor(0xff0000);
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId('dash_add_category').setLabel('Add Category').setStyle(ButtonStyle.Success),
