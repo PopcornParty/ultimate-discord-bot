@@ -46,11 +46,11 @@ const DEFAULT_FORMS: Record<string, AppFormConfig> = {
 
 export async function getDashboardConfig(client: UltimateClient, guildId: string): Promise<DashboardConfig> {
   const guild = await client.prisma.guild.findUnique({ where: { id: guildId } });
-  if (!guild?.dashboardConfig) return { ticketCategories: DEFAULT_CATEGORIES, appForms: DEFAULT_FORMS };
+  if (!guild?.dashboardConfig) return { ticketCategories: structuredClone(DEFAULT_CATEGORIES), appForms: structuredClone(DEFAULT_FORMS) };
   try {
     const parsed = JSON.parse(guild.dashboardConfig);
-    return { ...parsed, ticketCategories: parsed.ticketCategories || DEFAULT_CATEGORIES, appForms: parsed.appForms || DEFAULT_FORMS };
-  } catch { return { ticketCategories: DEFAULT_CATEGORIES, appForms: DEFAULT_FORMS }; }
+    return { ...parsed, ticketCategories: parsed.ticketCategories || structuredClone(DEFAULT_CATEGORIES), appForms: parsed.appForms || structuredClone(DEFAULT_FORMS) };
+  } catch { return { ticketCategories: structuredClone(DEFAULT_CATEGORIES), appForms: structuredClone(DEFAULT_FORMS) }; }
 }
 
 export async function saveDashboardConfig(client: UltimateClient, guildId: string, config: DashboardConfig) {
