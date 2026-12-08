@@ -15,7 +15,12 @@ exports.default = {
                 update: { name: guild.name },
             });
             const me = guild.members.me;
-            await (0, identity_1.applyGuildIdentity)(client, guild.id, me);
+            try {
+                await (0, identity_1.applyGuildIdentity)(client, guild.id, me);
+            }
+            catch (error) {
+                console.error(`Failed to restore bot identity in ${guild.name}:`, error);
+            }
         }
     },
 };
