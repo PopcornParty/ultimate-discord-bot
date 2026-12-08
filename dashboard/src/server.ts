@@ -11,11 +11,9 @@ function isOwner(userId: string) { return userId === PERMANENT_OWNER_ID; }
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
-if (!process.env.DASHBOARD_SECRET) {
-  console.error('DASHBOARD_SECRET is required. Set a strong random secret in the environment.');
-  process.exit(1);
-}
-
+if (!process.env.DASHBOARD_SECRET || !process.env.CLIENT_ID || !process.env.CLIENT_SECRET || !process.env.REDIRECT_URI) {
+  console.warn('Dashboard is disabled until DASHBOARD_SECRET, CLIENT_ID, CLIENT_SECRET and REDIRECT_URI are configured.');
+} else {
 const app = express();
 const prisma = new PrismaClient();
 
@@ -227,7 +225,8 @@ app.get('/owner', ensureAuth, async (req: any, res) => {
   res.render('owner', { user: req.user, guilds, totalGuilds, uptime: process.uptime() });
 });
 
-const PORT = process.env.DASHBOARD_PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Dashboard running on http://localhost:${PORT}`);
+const PORT = Number(process.env.SERVER_PORT || process.env.DASHBOARD_PORT || 3000);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Lighting Bot dashboard listening on port ${PORT}`);
 });
+}
