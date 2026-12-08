@@ -32,7 +32,7 @@ export default {
                 if (log?.isTextBased()) await log.send({ content: `⚠️ <@${member.id}> missed a staff check and received strike **${count}/3**.${count >= 3 ? ' Automatically demoted.' : ''}` });
               }
             }
-            await client.prisma.staffCheck.delete({ where: { id: pending.id } });
+            await client.prisma.staffCheck.update({ where: { id: pending.id }, data: { resolved: true } });
           }
           const last = await client.prisma.staffCheck.findFirst({ where: { guildId: guild.id }, orderBy: { createdAt: 'desc' } });
           const intervalMs = Math.max(1, cfg.staffCheckIntervalHours) * 60 * 60 * 1000;
