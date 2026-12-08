@@ -37,7 +37,7 @@ export default {
               }
               if (cfg.staffLogChannelId) {
                 const log = await guild.channels.fetch(cfg.staffLogChannelId);
-                if (log?.isTextBased()) await log.send({
+                if (log?.isTextBased() && 'send' in log) await (log as TextChannel).send({
                   content: `⚠️ <@${member.id}> missed a staff check and received strike **${count}/3**.${count >= 3 ? ' Automatically demoted.' : ''}`,
                 });
               }
@@ -93,7 +93,7 @@ export default {
                 .setColor(0x808080);
               await message.edit({ embeds: [embed], components: [] });
             }
-            if (winners.length) await channel.send({
+            if (winners.length && 'send' in channel) await (channel as TextChannel).send({
               content: `🎉 Giveaway winner(s) for **${giveaway.prize}**: ${winners.map(u => '<@' + u + '>').join(', ')}`,
               allowedMentions: { users: winners },
             });
