@@ -59,7 +59,8 @@ export default {
               new ButtonBuilder().setCustomId('staff_ack_' + check.id).setLabel('I am active').setStyle(ButtonStyle.Success),
             );
             const msg = await (channel as TextChannel).send({
-              content: `📋 **Staff activity check**\nAll staff: please acknowledge within ${responseMinutes} minutes. Missing the check may result in a strike.`,
+              content: `<@&${cfg.staffRoleId}> 📋 **Staff activity check**\nPlease acknowledge within ${responseMinutes} minutes. Missing the check may result in a strike.`,
+              allowedMentions: { roles: [cfg.staffRoleId] },
               components: [row],
             });
             await client.prisma.staffCheck.update({ where: { id: check.id }, data: { messageId: msg.id } });
