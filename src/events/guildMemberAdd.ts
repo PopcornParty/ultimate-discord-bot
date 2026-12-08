@@ -5,6 +5,11 @@ export default {
   name: Events.GuildMemberAdd,
   async execute(member: GuildMember, client: UltimateClient) {
     const guild = member.guild;
+    await client.prisma.guild.upsert({
+      where: { id: guild.id },
+      create: { id: guild.id, name: guild.name },
+      update: { name: guild.name },
+    });
     const settings = await client.prisma.guild.findUnique({
       where: { id: guild.id },
       include: { settings: true },
