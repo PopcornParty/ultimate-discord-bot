@@ -25,7 +25,7 @@ export default {
       await handleSelectMenu(interaction, client);
     } else if (interaction.isRoleSelectMenu() || interaction.isChannelSelectMenu()) {
       const { handleDashboardRoleSelect, handleDashboardChannelSelect } = await import('../systems/dashboard/handler');
-      if (interaction.customId.includes('channel')) await handleDashboardChannelSelect(interaction, client);
+      if (interaction.isChannelSelectMenu()) await handleDashboardChannelSelect(interaction, client);
       else await handleDashboardRoleSelect(interaction, client);
     } else if (interaction.isModalSubmit()) {
       await handleModal(interaction, client);
