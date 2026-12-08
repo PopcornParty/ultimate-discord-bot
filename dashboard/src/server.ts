@@ -281,50 +281,6 @@ app.post('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) =
   res.redirect(`/dashboard/${guildId}/staff?saved=1`);
 });
 
-app.get('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) => {
-  const { guildId } = req.params;
-  const [guild, settings] = await Promise.all([
-    prisma.guild.findUnique({ where: { id: guildId } }),
-    prisma.guildSettings.findUnique({ where: { guildId } }),
-  ]);
-  res.render('staff', { user: req.user, guildId, guild, settings });
-});
-
-app.post('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) => {
-  const { guildId } = req.params;
-  const body = req.body;
-  const hours = Math.min(720, Math.max(1, Number(body.staffCheckIntervalHours) || 24));
-  const minutes = Math.min(1440, Math.max(5, Number(body.staffCheckResponseMinutes) || 60));
-  await prisma.guild.upsert({
-    where: { id: guildId }, update: { welcomeChannelId: body.welcomeChannelId || null },
-    create: { id: guildId, name: 'Unknown', welcomeChannelId: body.welcomeChannelId || null },
-  });
-  await prisma.guildSettings.upsert({
-    where: { guildId },
-    update: {
-      welcomeMessage: body.welcomeMessage || null,
-      highStaffRoleId: body.highStaffRoleId || null,
-      staffRoleId: body.staffRoleId || null,
-      promotionRoleId: body.promotionRoleId || null,
-      demotionRoleId: body.demotionRoleId || null,
-      staffLogChannelId: body.staffLogChannelId || null,
-      staffCheckChannelId: body.staffCheckChannelId || null,
-      staffCheckIntervalHours: hours,
-      staffCheckResponseMinutes: minutes,
-      staffChecksEnabled: body.staffChecksEnabled === 'on',
-    },
-    create: {
-      guildId, welcomeMessage: body.welcomeMessage || null,
-      highStaffRoleId: body.highStaffRoleId || null, staffRoleId: body.staffRoleId || null,
-      promotionRoleId: body.promotionRoleId || null, demotionRoleId: body.demotionRoleId || null,
-      staffLogChannelId: body.staffLogChannelId || null, staffCheckChannelId: body.staffCheckChannelId || null,
-      staffCheckIntervalHours: hours, staffCheckResponseMinutes: minutes,
-      staffChecksEnabled: body.staffChecksEnabled === 'on',
-    },
-  });
-  res.redirect(`/dashboard/${guildId}/staff?saved=1`);
-});
-
 app.get('/owner', ensureAuth, async (req: any, res) => {
   if (!isOwner(req.user.id)) return res.status(403).send('Owner only.');
   const guilds = await prisma.guild.findMany({ take: 100, orderBy: { updatedAt: 'desc' } });
