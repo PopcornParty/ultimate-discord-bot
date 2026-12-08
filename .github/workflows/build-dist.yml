@@ -2,7 +2,7 @@ name: Build bot for low-memory hosting
 
 on:
   push:
-    branches: [main]
+    branches: [main, discord-dashboard-command]
   workflow_dispatch:
 
 permissions:
