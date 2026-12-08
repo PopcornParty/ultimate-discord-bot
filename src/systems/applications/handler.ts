@@ -17,6 +17,7 @@ import { getDashboardConfig, AppFormConfig } from '../dashboard/config';
 
 type AppType = 'builder' | 'staff' | 'partner';
 interface ApplicationDraft {
+  appId: string;
   guildId: string;
   userId: string;
   type: AppType;
@@ -68,15 +69,9 @@ async function publishApplication(
   client: UltimateClient,
   draft: ApplicationDraft,
 ) {
-  const app = await client.prisma.application.create({
-    data: {
-      guildId: draft.guildId,
-      formId: draft.type,
-      userId: draft.userId,
-      answers: JSON.stringify(draft.answers),
-      status: 'pending',
-      type: draft.type,
-    },
+  const app = await client.prisma.application.update({
+    where: { id: draft.appId },
+    data: { answers: JSON.stringify(draft.answers), status: 'pending', reviewNotes: null },
   });
 
   const cfg = await getDashboardConfig(client, draft.guildId);
@@ -124,7 +119,21 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
 
   if (action === 'continue') {
     const token = parts[2];
-    const draft = drafts.get(token);
+    let draft = drafts.get(token);
+    if (!draft) {
+      const saved = await client.prisma.application.findUnique({ where: { id: token } });
+      if (saved && saved.status === 'draft' && saved.userId === interaction.user.id && saved.guildId === interaction.guildId) {
+        try {
+          const meta = JSON.parse(saved.reviewNotes || '{}');
+          const cfg = await getDashboardConfig(client, saved.guildId);
+          const form = meta.form as AppFormConfig;
+          if (form?.questions && Number.isInteger(meta.nextIndex)) {
+            draft = { appId: saved.id, guildId: saved.guildId, userId: saved.userId, type: saved.type as AppType, form, answers: JSON.parse(saved.answers || '{}'), nextIndex: meta.nextIndex, createdAt: meta.createdAt || Date.now() };
+            drafts.set(token, draft);
+          }
+        } catch {}
+      }
+    }
     if (!draft || draft.userId !== interaction.user.id || draft.guildId !== interaction.guildId) {
       await interaction.reply({ content: 'This application session has expired. Please start again.', ephemeral: true });
       return;
@@ -162,17 +171,30 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
       return;
     }
     const token = randomUUID().replace(/-/g, '').slice(0, 20);
+    const createdAt = Date.now();
+    const savedDraft = await client.prisma.application.create({
+      data: {
+        guildId: interaction.guildId!,
+        formId: type,
+        userId: interaction.user.id,
+        answers: '{}',
+        status: 'draft',
+        type,
+        reviewNotes: JSON.stringify({ form, nextIndex: 0, createdAt }),
+      },
+    });
     const draft: ApplicationDraft = {
+      appId: savedDraft.id,
       guildId: interaction.guildId!,
       userId: interaction.user.id,
       type,
       form,
       answers: {},
       nextIndex: 0,
-      createdAt: Date.now(),
+      createdAt,
     };
-    drafts.set(token, draft);
-    await showQuestionBatch(interaction, draft, token);
+    drafts.set(savedDraft.id, draft);
+    await showQuestionBatch(interaction, draft, savedDraft.id);
     return;
   }
 
@@ -264,7 +286,20 @@ export async function handleApplicationModal(interaction: ModalSubmitInteraction
     const parts = interaction.customId.split('_');
     const token = parts[2];
     const startIndex = Number(parts[3] || 0);
-    const draft = drafts.get(token);
+    let draft = drafts.get(token);
+    if (!draft) {
+      const saved = await client.prisma.application.findUnique({ where: { id: token } });
+      if (saved && saved.status === 'draft' && saved.userId === interaction.user.id && saved.guildId === interaction.guildId) {
+        try {
+          const meta = JSON.parse(saved.reviewNotes || '{}');
+          const form = meta.form as AppFormConfig;
+          if (form?.questions && Number.isInteger(meta.nextIndex)) {
+            draft = { appId: saved.id, guildId: saved.guildId, userId: saved.userId, type: saved.type as AppType, form, answers: JSON.parse(saved.answers || '{}'), nextIndex: meta.nextIndex, createdAt: meta.createdAt || Date.now() };
+            drafts.set(token, draft);
+          }
+        } catch {}
+      }
+    }
     if (!draft || draft.userId !== interaction.user.id || draft.guildId !== interaction.guildId || !Number.isInteger(startIndex)) {
       await interaction.reply({ content: 'This application session has expired. Please start again.', ephemeral: true });
       return;
@@ -289,6 +324,10 @@ export async function handleApplicationModal(interaction: ModalSubmitInteraction
     }
 
     draft.nextIndex = batchEnd;
+    await client.prisma.application.update({
+      where: { id: draft.appId },
+      data: { answers: JSON.stringify(draft.answers), reviewNotes: JSON.stringify({ form: draft.form, nextIndex: draft.nextIndex, createdAt: draft.createdAt }) },
+    });
     if (batchEnd < draft.form.questions.length) {
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId(`app_continue_${token}`).setLabel(`Continue (${batchEnd + 1}/${draft.form.questions.length})`).setStyle(ButtonStyle.Primary),
@@ -315,6 +354,29 @@ export async function handleApplicationSelect(interaction: StringSelectMenuInter
     await interaction.reply({ content: 'Unknown application type.', ephemeral: true });
     return;
   }
-  (interaction as any).customId = `app_start_${type}`;
-  await handleApplicationButton(interaction as any, client);
+  const cfg = await getDashboardConfig(client, interaction.guildId!);
+  const form = cfg.appForms?.[type];
+  if (!form || !form.enabled) {
+    await interaction.reply({ content: 'This application type is currently disabled.', ephemeral: true });
+    return;
+  }
+  const pending = await client.prisma.application.findFirst({
+    where: { guildId: interaction.guildId!, userId: interaction.user.id, type, status: { in: ['pending', 'reviewing'] } },
+  });
+  if (pending) {
+    await interaction.reply({ content: 'You already have an application awaiting review for this type.', ephemeral: true });
+    return;
+  }
+  if (!form.questions.length) {
+    await interaction.reply({ content: 'This application form has no questions configured yet.', ephemeral: true });
+    return;
+  }
+  const token = randomUUID().replace(/-/g, '').slice(0, 20);
+  const createdAt = Date.now();
+  const savedDraft = await client.prisma.application.create({
+    data: { guildId: interaction.guildId!, formId: type, userId: interaction.user.id, answers: '{}', status: 'draft', type, reviewNotes: JSON.stringify({ form, nextIndex: 0, createdAt }) },
+  });
+  const draft: ApplicationDraft = { appId: savedDraft.id, guildId: interaction.guildId!, userId: interaction.user.id, type: type as AppType, form, answers: {}, nextIndex: 0, createdAt };
+  drafts.set(savedDraft.id, draft);
+  await showQuestionBatch(interaction as any, draft, savedDraft.id);
 }
