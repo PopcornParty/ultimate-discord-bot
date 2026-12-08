@@ -279,3 +279,15 @@ model TempRole {
   roleId    String
   expiresAt DateTime
 }
+
+
+model StaffStrike {
+  id          String   @id @default(cuid())
+  guildId     String
+  userId      String
+  moderatorId String
+  reason      String
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  @@index([guildId, userId, active])
+}
