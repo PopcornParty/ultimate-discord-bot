@@ -56,6 +56,14 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     return;
   }
 
+  if (action === 'spawner') {
+    const row = new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
+      new RoleSelectMenuBuilder().setCustomId('dash_set_spawner').setPlaceholder('Select the Spawner Team role').setMinValues(1).setMaxValues(1),
+    );
+    await interaction.reply({ content: 'Only members with this role, the ticket creator, and the bot will be given access to Spawner Team tickets.', components: [row], ephemeral: true });
+    return;
+  }
+
   if (action === 'apps' || action === 'appreview') {
     const row = new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
       new RoleSelectMenuBuilder().setCustomId('dash_set_builder_rev').setPlaceholder('Builder reviewer role').setMinValues(1).setMaxValues(1),
@@ -99,7 +107,10 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       new ButtonBuilder().setCustomId(`dash_form_toggle_${type}`).setLabel(form.enabled ? 'Disable' : 'Enable').setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`dash_form_details_${type}`).setLabel('Edit Title / Description').setStyle(ButtonStyle.Secondary),
     );
-    await interaction.reply({ embeds: [embed], components: [controls], ephemeral: true });
+    const reorder = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`dash_form_moveup_${type}`).setLabel('Move Last Question Up').setStyle(ButtonStyle.Secondary).setDisabled(form.questions.length < 2),
+    );
+    await interaction.reply({ embeds: [embed], components: [controls, reorder], ephemeral: true });
     return;
   }
 
@@ -157,7 +168,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     return;
   }
 
-  if (action.startsWith('form_toggle_') || action.startsWith('form_remove_')) {
+  if (action.startsWith('form_toggle_') || action.startsWith('form_remove_') || action.startsWith('form_moveup_')) {
     const type = action.split('_')[2] as 'builder' | 'staff' | 'partner';
     const form = cfg.appForms?.[type];
     if (!form) {
@@ -165,9 +176,9 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       return;
     }
     if (action.startsWith('form_toggle_')) form.enabled = !form.enabled;
-    else if (form.questions.length) form.questions.pop();
+    else if (action.startsWith('form_moveup_')) {\n      if (form.questions.length > 1) { const last = form.questions.pop()!; form.questions.splice(form.questions.length - 1, 0, last); }\n    } else if (form.questions.length) form.questions.pop();
     await saveDashboardConfig(client, interaction.guildId!, cfg);
-    await interaction.reply({ content: action.startsWith('form_toggle_') ? `${form.title} is now ${form.enabled ? 'enabled' : 'disabled'}.` : 'Last question removed.', ephemeral: true });
+    await interaction.reply({ content: action.startsWith('form_toggle_') ? `${form.title} is now ${form.enabled ? 'enabled' : 'disabled'}.` : action.startsWith('form_moveup_') ? 'Last question moved up one position.' : 'Last question removed.', ephemeral: true });
     return;
   }
 
