@@ -100,7 +100,7 @@ async function handleSelectMenu(interaction: StringSelectMenuInteraction, client
 
 async function handleModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
   const customId = interaction.customId;
-  if (customId.startsWith('ticket_modal_') || customId.startsWith('ticket_user_')) {
+  if (customId.startsWith('ticket_modal_') || customId.startsWith('ticket_user_') || customId.startsWith('ticket_rename_')) {
     const { handleTicketModal } = await import('../systems/tickets/handler');
     await handleTicketModal(interaction, client);
     return;
