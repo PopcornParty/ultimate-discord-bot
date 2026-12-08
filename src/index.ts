@@ -16,6 +16,11 @@ async function main() {
     await client.loadCommands();
     await client.loadEvents();
     console.log(`Loaded ${client.commands.size} commands.`);
+
+    // Publish slash commands automatically so hosts without an interactive shell
+    // can deploy them whenever the bot starts.
+    await client.deployCommands();
+
     await client.login(process.env.DISCORD_TOKEN);
     console.log('Bot is ready!');
   } catch (error) {
