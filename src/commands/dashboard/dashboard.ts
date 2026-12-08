@@ -47,7 +47,8 @@ export default {
           { label: 'Staff Roles', value: 'staffroles' },
           { label: 'Spawner Team', value: 'spawner' },
           { label: 'Application Review', value: 'appreview' },
-          { label: 'Logs & Transcripts', value: 'logs' },\n          { label: 'Application Form Builder', value: 'forms' },
+          { label: 'Logs & Transcripts', value: 'logs' },
+          { label: 'Application Form Builder', value: 'forms' },
         ),
     );
 
