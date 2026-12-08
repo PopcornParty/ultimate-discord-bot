@@ -273,7 +273,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       .setDescription('Configure the support routes members can open. Assign a dedicated role to keep each queue with the right team.')
       .addFields({
         name: `Configured categories • ${cats.length}`,
-        value: cats.map(c => `**${c.name}**\\n${c.description || 'No description'}\\n${c.special === 'spawner' ? '🔒 Spawner Team only' : c.staffRoleId ? `👥 <@&${c.staffRoleId}>` : '👥 Global staff role'}`).join('\\n\\n').slice(0, 3900) || 'No categories yet.',
+        value: cats.map(c => `**${c.name}**\n${c.description || 'No description'}\n${c.special === 'spawner' ? '🔒 Spawner Team only' : c.staffRoleId ? `👥 <@&${c.staffRoleId}>` : '👥 Global staff role'}`).join('\n\n').slice(0, 3900) || 'No categories yet.',
       });
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId('dash_add_category').setLabel('Add Category').setStyle(ButtonStyle.Success),
