@@ -192,12 +192,18 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const cats = cfg.ticketCategories || [];
     const embed = new EmbedBuilder()
       .setTitle('Ticket Categories')
-      .setDescription(cats.map(c => `**${c.name}** (${c.id})${c.special === 'spawner' ? ' — Spawner Team only' : ''}`).join('\n') || 'None')
+      .setDescription(cats.map(c => `**${c.name}** (${c.id}) — ${c.special === 'spawner' ? 'Spawner Team role' : c.staffRoleId ? `<@&${c.staffRoleId}>` : 'Global staff role'}`).join('\\n') || 'None')
       .setColor(0xff0000);
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId('dash_add_category').setLabel('Add Category').setStyle(ButtonStyle.Success),
     );
-    await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+    const selectable = cats.filter(c => c.special !== 'spawner').slice(0, 25);
+    const components: any[] = [row];
+    if (selectable.length) components.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder().setCustomId('dash_category_staff').setPlaceholder('Choose a category to assign a staff role')
+        .addOptions(selectable.map(c => ({ label: c.name.slice(0, 100), value: c.id }))),
+    ));
+    await interaction.reply({ embeds: [embed], components, ephemeral: true });
     return;
   }
 
@@ -207,6 +213,19 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
 export async function handleDashboardSelect(interaction: StringSelectMenuInteraction, client: UltimateClient) {
   if (!isOwner(interaction.user.id)) return deny(interaction);
   const value = interaction.values[0];
+  if (interaction.customId === 'dash_category_staff') {
+    const cfg = await getDashboardConfig(client, interaction.guildId!);
+    const category = cfg.ticketCategories?.find(c => c.id === value);
+    if (!category || category.special === 'spawner') {
+      await interaction.reply({ content: 'That category cannot be configured here.', ephemeral: true });
+      return;
+    }
+    const row = new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
+      new RoleSelectMenuBuilder().setCustomId(`dash_set_category_role_${value}`).setPlaceholder('Select this category’s staff role').setMinValues(1).setMaxValues(1),
+    );
+    await interaction.reply({ content: `Choose the staff role for **${category.name}**:`, components: [row], ephemeral: true });
+    return;
+  }
   if (interaction.customId === 'dash_form_type') {
     (interaction as any).customId = `dash_form_${value}`;
     await handleDashboardButton(interaction as any, client);
@@ -225,6 +244,15 @@ export async function handleDashboardRoleSelect(interaction: any, client: Ultima
   if (id === 'dash_set_staff') cfg.staffRoleId = roleId;
   else if (id === 'dash_set_spawner') cfg.spawnerRoleId = roleId;
   else if (id === 'dash_set_ticketmgr') cfg.ticketManagerRoleId = roleId;
+  else if (id.startsWith('dash_set_category_role_')) {
+    const categoryId = id.slice('dash_set_category_role_'.length);
+    const category = cfg.ticketCategories?.find(c => c.id === categoryId);
+    if (!category || category.special === 'spawner') {
+      await interaction.reply({ content: 'That category cannot be configured here.', ephemeral: true });
+      return;
+    }
+    category.staffRoleId = roleId;
+  }
   else if (id === 'dash_set_builder_rev') cfg.builderReviewerRoleId = roleId;
   else if (id === 'dash_set_staff_rev') cfg.staffReviewerRoleId = roleId;
   else if (id === 'dash_set_partner_rev') cfg.partnerReviewerRoleId = roleId;
