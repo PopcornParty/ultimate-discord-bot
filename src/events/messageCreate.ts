@@ -9,6 +9,13 @@ export default {
     const guildId = message.guild.id;
     const userId = message.author.id;
 
+    // Level records reference Guild, so ensure the parent row exists first.
+    await client.prisma.guild.upsert({
+      where: { id: guildId },
+      create: { id: guildId, name: message.guild.name },
+      update: { name: message.guild.name },
+    });
+
     let level = await client.prisma.level.findUnique({
       where: { guildId_userId: { guildId, userId } },
     });
