@@ -35,7 +35,7 @@ async function handleButton(interaction: ButtonInteraction, client: UltimateClie
   if (customId.startsWith('staff_ack_')) {
     const checkId = customId.slice('staff_ack_'.length);
     const check = await client.prisma.staffCheck.findUnique({ where: { id: checkId } });
-    if (!check || check.resolved || check.dueAt.getTime() <= Date.now()) return interaction.reply({ content: 'This staff check has closed.', ephemeral: true });
+    if (!check || check.guildId !== interaction.guildId || check.resolved || check.dueAt.getTime() <= Date.now()) return interaction.reply({ content: 'This staff check has closed.', ephemeral: true });
     const cfg = await client.prisma.guildSettings.findUnique({ where: { guildId: check.guildId } });
     const member = await interaction.guild?.members.fetch(interaction.user.id).catch(() => null);
     if (!cfg?.staffRoleId || !member?.roles.cache.has(cfg.staffRoleId)) return interaction.reply({ content: 'Only current staff members can acknowledge this check.', ephemeral: true });
