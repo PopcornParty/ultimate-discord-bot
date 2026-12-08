@@ -1,4 +1,4 @@
-import { Events, GuildMember } from 'discord.js';
+import { Events, GuildMember, EmbedBuilder } from 'discord.js';
 import { UltimateClient } from '../client';
 
 export default {
@@ -25,14 +25,21 @@ export default {
       } catch {}
     }
 
-    if (settings?.welcomeChannelId && settings.settings?.welcomeMessage) {
+    if (settings?.welcomeChannelId) {
       const channel = guild.channels.cache.get(settings.welcomeChannelId);
-      if (channel && 'send' in channel) {
-        const msg = settings.settings.welcomeMessage
-          .replace('{user}', member.toString())
-          .replace('{server}', guild.name)
-          .replace('{count}', guild.memberCount.toString());
-        await channel.send(msg).catch(() => {});
+      if (channel && channel.isTextBased() && 'send' in channel) {
+        const replace = (value: string) => value.replace(/\\{user\\}/g, member.toString()).replace(/\\{server\\}/g, guild.name).replace(/\\{count\\}/g, guild.memberCount.toString());
+        const message = settings.settings?.welcomeMessage ? replace(settings.settings.welcomeMessage) : '';
+        let embed: EmbedBuilder | undefined;
+        try {
+          const config = JSON.parse(settings.settings?.welcomeEmbed || '{}');
+          if (config.title || config.description) {
+            embed = new EmbedBuilder().setColor(/^#[0-9a-fA-F]{6}$/.test(config.color || '') ? config.color : '#e53935');
+            if (config.title) embed.setTitle(replace(config.title));
+            if (config.description) embed.setDescription(replace(config.description));
+          }
+        } catch {}
+        if (message || embed) await channel.send({ content: message || undefined, embeds: embed ? [embed] : [] }).catch(() => {});
       }
     }
 
