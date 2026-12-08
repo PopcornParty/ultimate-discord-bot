@@ -75,6 +75,15 @@ model GuildSettings {
   goodbyeMessage      String?
   welcomeEmbed        String?
   goodbyeEmbed        String?
+  highStaffRoleId     String?
+  staffRoleId         String?
+  promotionRoleId     String?
+  demotionRoleId      String?
+  staffLogChannelId   String?
+  staffCheckChannelId String?
+  staffCheckIntervalHours Int @default(24)
+  staffCheckResponseMinutes Int @default(60)
+  staffChecksEnabled Boolean @default(false)
 }
 
 model TicketPanel {
@@ -299,6 +308,7 @@ model StaffCheck {
   messageId String?
   dueAt     DateTime
   completed String   @default("[]")
+  resolved  Boolean  @default(false)
   createdAt DateTime @default(now())
   @@index([guildId, dueAt])
 }
