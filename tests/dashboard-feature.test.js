@@ -19,6 +19,8 @@ check(dash.includes('dash_set_spawner') && dash.includes('cfg.spawnerRoleId = ro
 check(dash.includes('dash_category_staff') && dash.includes('dash_set_category_role_') && dash.includes('category.staffRoleId = roleId'), 'custom ticket categories can be assigned individual staff roles');
 check(read('src/events/interactionCreate.ts').includes("customId === 'dash_category_staff'"), 'category staff selector is routed to dashboard handler');
 check(dash.includes('form.questions.push(question)') && dash.includes('form.questions.pop()') && dash.includes('form.questions.splice'), 'application form questions can be added, removed and reordered');
+check(dash.includes('dash_form_question_') && dash.includes('dash_form_qedit_') && dash.includes('dash_form_qup_') && dash.includes('dash_form_qdown_') && dash.includes('dash_form_qremove_'), 'any application question can be selected, edited, moved up/down or removed');
+check(read('src/events/interactionCreate.ts').includes("customId.startsWith('dash_form_question_')"), 'application question picker is routed');
 check(['builder','staff','partner'].every(t => dash.includes(`label: '${t === 'partner' ? 'Partner Manager' : t[0].toUpperCase()+t.slice(1)}'`)), 'the three requested application types are exposed');
 const tickets = read('src/systems/tickets/handler.ts');
 check(tickets.includes('category.staffRoleId || cfg.staffRoleId || cfg.ticketManagerRoleId'), 'ticket categories resolve their assigned staff role');
