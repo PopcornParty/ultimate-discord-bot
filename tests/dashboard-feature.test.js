@@ -31,5 +31,11 @@ check(applications.includes('slice(start, start + 5)') && applications.includes(
 check(applications.includes('reviewerHasAccess') && applications.includes('updateMany'), 'application decisions are permission-checked and guarded against duplicate decisions');
 const routes = read('src/events/interactionCreate.ts');
 check(routes.includes("customId.startsWith('dash_')") && routes.includes("customId.startsWith('app_modal_')"), 'dashboard and application interactions are routed');
+check(tickets.includes('return [primary, secondary]') && !tickets.includes('components: [ticketControls('), 'ticket controls use valid Discord action-row limits');
+check(tickets.includes("ticket.type === 'spawner'") && tickets.includes("ticket.type !== 'spawner'"), 'Spawner Team ticket permissions exclude general staff roles');
+check(dash.includes('action.match(/^form_q(edit|up|down|remove)_([a-z]+)_(\\d+)$/)'), 'question selector parses numeric question indexes');
+const config = read('src/systems/dashboard/config.ts');
+check(config.includes('structuredClone(DEFAULT_CATEGORIES)') && config.includes('structuredClone(DEFAULT_FORMS)'), 'default dashboard config is cloned before edits');
+check(!dash.includes(".join('\\\\n')"), 'dashboard lists use real line breaks');
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
