@@ -1,6 +1,7 @@
 import { Events, Interaction, ChatInputCommandInteraction, ButtonInteraction, StringSelectMenuInteraction, ModalSubmitInteraction, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import { UltimateClient } from '../client';
 import { isOwner } from '../constants';
+import { applyGuildIdentity } from '../utils/identity';
 
 export default {
   name: Events.InteractionCreate,
@@ -114,8 +115,8 @@ async function handleConfigButton(interaction: ButtonInteraction, client: Ultima
 
   if (action === 'identity') {
     const modal = new ModalBuilder().setCustomId('config_identity_modal').setTitle('Bot Identity');
-    const nick = new TextInputBuilder().setCustomId('nickname').setLabel('Bot Nickname').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(32);
-    const avatar = new TextInputBuilder().setCustomId('avatar_url').setLabel('Avatar URL').setStyle(TextInputStyle.Short).setRequired(false);
+    const nick = new TextInputBuilder().setCustomId('nickname').setLabel('Server-specific bot name').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(32);
+    const avatar = new TextInputBuilder().setCustomId('avatar_url').setLabel('Direct image URL (PNG/JPG/WEBP/GIF)').setStyle(TextInputStyle.Short).setRequired(false);
     modal.addComponents(
       new ActionRowBuilder<TextInputBuilder>().addComponents(nick),
       new ActionRowBuilder<TextInputBuilder>().addComponents(avatar),
@@ -171,10 +172,12 @@ async function handleConfigSelect(interaction: StringSelectMenuInteraction, clie
       data: { botNickname: null, botAvatarUrl: null },
     });
     try {
-      const me = interaction.guild?.members.me;
-      if (me) await me.setNickname(null);
-    } catch {}
-    await interaction.reply({ content: 'Bot identity reset for this server only.', ephemeral: true });
+      await applyGuildIdentity(client, interaction.guildId!, interaction.guild?.members.me ?? null, { resetAvatar: true });
+      await interaction.reply({ content: 'Bot name and server-specific avatar reset for this server.', ephemeral: true });
+    } catch (error) {
+      console.error('Failed to reset bot identity:', error);
+      await interaction.reply({ content: 'Settings cleared, but Discord could not apply the reset. Check the bot permissions and try again.', ephemeral: true });
+    }
     return;
   }
 
@@ -197,16 +200,18 @@ async function handleConfigModal(interaction: ModalSubmitInteraction, client: Ul
     await interaction.reply({ content: 'Missing permission.', ephemeral: true });
     return;
   }
-  const nickname = interaction.fields.getTextInputValue('nickname') || null;
-  const avatarUrl = interaction.fields.getTextInputValue('avatar_url') || null;
+  const nickname = interaction.fields.getTextInputValue('nickname').trim() || null;
+  const avatarUrl = interaction.fields.getTextInputValue('avatar_url').trim() || null;
 
-  let validAvatar = avatarUrl;
+  let validAvatar: string | null = null;
   if (avatarUrl) {
     try {
-      const u = new URL(avatarUrl);
-      if (!['http:', 'https:'].includes(u.protocol)) validAvatar = null;
+      const url = new URL(avatarUrl);
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid protocol');
+      validAvatar = url.toString();
     } catch {
-      validAvatar = null;
+      await interaction.reply({ content: 'Invalid avatar URL. Use a direct link to a PNG, JPG, WEBP or GIF image.', ephemeral: true });
+      return;
     }
   }
 
@@ -217,16 +222,18 @@ async function handleConfigModal(interaction: ModalSubmitInteraction, client: Ul
   });
 
   try {
-    const me = interaction.guild?.members.me;
-    if (me) await me.setNickname(nickname);
-  } catch (err) {
-    console.error('Failed to set nickname:', err);
+    await applyGuildIdentity(client, interaction.guildId!, interaction.guild?.members.me ?? null, { resetAvatar: !validAvatar });
+    await interaction.reply({
+      content: `Bot identity updated for this server only.\\nName: ${nickname || '(default)'}\\nAvatar: ${validAvatar ? 'Applied' : 'Reset to default'}`,
+      ephemeral: true,
+    });
+  } catch (error) {
+    console.error('Failed to apply guild-specific bot identity:', error);
+    await interaction.reply({
+      content: 'Settings were saved, but Discord could not apply the identity change. Check bot permissions and make sure the avatar link is a direct image URL.',
+      ephemeral: true,
+    });
   }
-
-  await interaction.reply({
-    content: `Identity updated for this server only.\nNickname: ${nickname || '(default)'}\nAvatar URL stored: ${validAvatar || '(default)'}\nNote: Discord does not always apply a guild-specific bot avatar from a URL. The global avatar is never changed.`,
-    ephemeral: true,
-  });
 }
 
 async function handleWelcomeModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
