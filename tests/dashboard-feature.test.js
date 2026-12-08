@@ -16,6 +16,8 @@ check(app.includes('type') && app.includes('reviewedBy') && app.includes('review
 const dash = read('src/systems/dashboard/handler.ts');
 check(dash.includes('if (!isOwner(interaction.user.id)) return deny(interaction);'), 'dashboard button, select and modal handlers enforce owner access');
 check(dash.includes('dash_set_spawner') && dash.includes('cfg.spawnerRoleId = roleId'), 'Spawner Team role can be configured per server');
+check(dash.includes('dash_category_staff') && dash.includes('dash_set_category_role_') && dash.includes('category.staffRoleId = roleId'), 'custom ticket categories can be assigned individual staff roles');
+check(read('src/events/interactionCreate.ts').includes("customId === 'dash_category_staff'"), 'category staff selector is routed to dashboard handler');
 check(dash.includes('form.questions.push(question)') && dash.includes('form.questions.pop()') && dash.includes('form.questions.splice'), 'application form questions can be added, removed and reordered');
 check(['builder','staff','partner'].every(t => dash.includes(`label: '${t === 'partner' ? 'Partner Manager' : t[0].toUpperCase()+t.slice(1)}'`)), 'the three requested application types are exposed');
 const tickets = read('src/systems/tickets/handler.ts');
