@@ -222,6 +222,65 @@ app.post('/dashboard/:guildId/identity', ensureGuildAccess, async (req: any, res
   res.redirect(`/dashboard/${guildId}/identity?${qs.toString()}`);
 });
 
+app.get('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) => {
+  const { guildId } = req.params;
+  const guild = await prisma.guild.findUnique({ where: { id: guildId } });
+  const settings = await prisma.guildSettings.findUnique({ where: { guildId } });
+  let welcome: any = {};
+  try { welcome = JSON.parse(settings?.welcomeEmbed || '{}'); } catch {}
+  res.render('staff', { user: req.user, guildId, guild, settings, welcome, saved: req.query.saved === '1' });
+});
+
+app.post('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) => {
+  const { guildId } = req.params;
+  const body = req.body;
+  const int = (value: any, fallback: number, min: number, max: number) => {
+    const n = Number.parseInt(value, 10);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  const welcomeEmbed = JSON.stringify({
+    title: String(body.welcomeTitle || '').slice(0, 256),
+    description: String(body.welcomeDescription || '').slice(0, 4000),
+    color: /^#[0-9a-fA-F]{6}$/.test(body.welcomeColor || '') ? body.welcomeColor : '#e53935',
+  });
+  await prisma.guild.upsert({
+    where: { id: guildId },
+    update: { welcomeChannelId: String(body.welcomeChannelId || '').trim() || null },
+    create: { id: guildId, name: 'Unknown', welcomeChannelId: String(body.welcomeChannelId || '').trim() || null },
+  });
+  await prisma.guildSettings.upsert({
+    where: { guildId },
+    update: {
+      welcomeMessage: String(body.welcomeMessage || '').slice(0, 2000),
+      welcomeEmbed,
+      highStaffRoleId: String(body.highStaffRoleId || '').trim() || null,
+      staffRoleId: String(body.staffRoleId || '').trim() || null,
+      promotionRoleId: String(body.promotionRoleId || '').trim() || null,
+      demotionRoleId: String(body.demotionRoleId || '').trim() || null,
+      staffLogChannelId: String(body.staffLogChannelId || '').trim() || null,
+      staffCheckChannelId: String(body.staffCheckChannelId || '').trim() || null,
+      staffChecksEnabled: body.staffChecksEnabled === 'true',
+      staffCheckIntervalHours: int(body.staffCheckIntervalHours, 24, 1, 720),
+      staffCheckResponseMinutes: int(body.staffCheckResponseMinutes, 60, 5, 10080),
+    },
+    create: {
+      guildId,
+      welcomeMessage: String(body.welcomeMessage || '').slice(0, 2000),
+      welcomeEmbed,
+      highStaffRoleId: String(body.highStaffRoleId || '').trim() || null,
+      staffRoleId: String(body.staffRoleId || '').trim() || null,
+      promotionRoleId: String(body.promotionRoleId || '').trim() || null,
+      demotionRoleId: String(body.demotionRoleId || '').trim() || null,
+      staffLogChannelId: String(body.staffLogChannelId || '').trim() || null,
+      staffCheckChannelId: String(body.staffCheckChannelId || '').trim() || null,
+      staffChecksEnabled: body.staffChecksEnabled === 'true',
+      staffCheckIntervalHours: int(body.staffCheckIntervalHours, 24, 1, 720),
+      staffCheckResponseMinutes: int(body.staffCheckResponseMinutes, 60, 5, 10080),
+    },
+  });
+  res.redirect(`/dashboard/${guildId}/staff?saved=1`);
+});
+
 app.get('/owner', ensureAuth, async (req: any, res) => {
   if (!isOwner(req.user.id)) return res.status(403).send('Owner only.');
   const guilds = await prisma.guild.findMany({ take: 100, orderBy: { updatedAt: 'desc' } });
