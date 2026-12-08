@@ -177,7 +177,12 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       return;
     }
     if (action.startsWith('form_toggle_')) form.enabled = !form.enabled;
-    else if (action.startsWith('form_moveup_')) {\n      if (form.questions.length > 1) {\n        const last = form.questions.pop()!;\n        form.questions.splice(form.questions.length - 1, 0, last);\n      }\n    } else if (form.questions.length) form.questions.pop();
+    else if (action.startsWith('form_moveup_')) {
+      if (form.questions.length > 1) {
+        const last = form.questions.pop()!;
+        form.questions.splice(form.questions.length - 1, 0, last);
+      }
+    } else if (form.questions.length) form.questions.pop();
     await saveDashboardConfig(client, interaction.guildId!, cfg);
     await interaction.reply({ content: action.startsWith('form_toggle_') ? `${form.title} is now ${form.enabled ? 'enabled' : 'disabled'}.` : action.startsWith('form_moveup_') ? 'Last question moved up one position.' : 'Last question removed.', ephemeral: true });
     return;
