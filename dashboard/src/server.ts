@@ -15,6 +15,7 @@ if (!process.env.DASHBOARD_SECRET || !process.env.CLIENT_ID || !process.env.CLIE
   console.warn('Dashboard is disabled until DASHBOARD_SECRET, CLIENT_ID, CLIENT_SECRET and REDIRECT_URI are configured.');
 } else {
 const app = express();
+app.set('trust proxy', 1); // Bot-Hosting terminates HTTPS at its edge proxy.
 const prisma = new PrismaClient();
 
 app.set('view engine', 'ejs');
