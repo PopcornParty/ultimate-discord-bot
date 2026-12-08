@@ -35,14 +35,14 @@ function reviewerRoleFor(type: string, cfg: Awaited<ReturnType<typeof getDashboa
   return undefined;
 }
 
-async function reviewerHasAccess(
+function reviewerHasAccess(
   interaction: ButtonInteraction | ModalSubmitInteraction,
   roleId?: string,
-): Promise<boolean> {
+): boolean {
   if (isOwner(interaction.user.id)) return true;
-  if (!roleId || !interaction.guild) return false;
-  const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
-  return Boolean(member?.roles.cache.has(roleId));
+  if (!roleId || !interaction.member || !('roles' in interaction.member)) return false;
+  const roles = interaction.member.roles;
+  return Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId);
 }
 
 async function showQuestionBatch(interaction: ButtonInteraction, draft: ApplicationDraft, token: string) {
@@ -211,7 +211,7 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
       return;
     }
     const cfg = await getDashboardConfig(client, app.guildId);
-    if (!(await reviewerHasAccess(interaction, reviewerRoleFor(app.type, cfg)))) {
+    if (!(reviewerHasAccess(interaction, reviewerRoleFor(app.type, cfg)))) {
       await interaction.reply({ content: 'You are not authorised to review this application.', ephemeral: true });
       return;
     }
@@ -261,7 +261,7 @@ export async function handleApplicationModal(interaction: ModalSubmitInteraction
     }
     const cfg = await getDashboardConfig(client, app.guildId);
     const roleId = reviewerRoleFor(app.type, cfg);
-    const authorised = await reviewerHasAccess(interaction, roleId);
+    const authorised = reviewerHasAccess(interaction, roleId);
     if (!authorised || (app.status !== 'pending' && app.status !== 'reviewing')) {
       await interaction.reply({ content: 'You cannot update this application.', ephemeral: true });
       return;
