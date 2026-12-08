@@ -32,6 +32,16 @@ export default {
 
 async function handleButton(interaction: ButtonInteraction, client: UltimateClient) {
   const customId = interaction.customId;
+  if (customId.startsWith('staff_ack_')) {
+    const checkId = customId.slice('staff_ack_'.length);
+    const check = await client.prisma.staffCheck.findUnique({ where: { id: checkId } });
+    if (!check || check.resolved || check.dueAt.getTime() <= Date.now()) return interaction.reply({ content: 'This staff check has closed.', ephemeral: true });
+    const completed: string[] = JSON.parse(check.completed || '[]');
+    if (completed.includes(interaction.user.id)) return interaction.reply({ content: 'You have already acknowledged this check.', ephemeral: true });
+    completed.push(interaction.user.id);
+    await client.prisma.staffCheck.update({ where: { id: check.id }, data: { completed: JSON.stringify(completed) } });
+    return interaction.reply({ content: 'Acknowledged — thanks for checking in.', ephemeral: true });
+  }
   if (customId.startsWith('ticket_')) {
     const { handleTicketButton } = await import('../systems/tickets/handler');
     await handleTicketButton(interaction, client);
