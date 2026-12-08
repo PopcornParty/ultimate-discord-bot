@@ -1,1 +1,85 @@
-// See local file for full schema - pushing key additions only via separate method
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Guild {
+  id                String   @id
+  name              String?
+  prefix            String   @default("/")
+  modLogChannelId   String?
+  welcomeChannelId  String?
+  goodbyeChannelId  String?
+  ticketCategoryId  String?
+  applicationChannelId String?
+  staffRoleIds      String?  // JSON array
+  autoRoles         String?  // JSON array
+  levelEnabled      Boolean  @default(true)
+  economyEnabled    Boolean  @default(true)
+  botNickname       String?
+  botAvatarUrl      String?
+  dashboardConfig   String?  // JSON: staffRoleId, spawnerRoleId, reviewer roles, channels
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  settings          GuildSettings?
+  tickets           Ticket[]
+  applications      Application[]
+  warnings          Warning[]
+  cases             Case[]
+  levels            Level[]
+  giveaways         Giveaway[]
+  suggestions       Suggestion[]
+  automations       Automation[]
+  reactionRoles     ReactionRole[]
+  buttonRoles       ButtonRole[]
+  panels            TicketPanel[]
+  appForms          ApplicationForm[]
+  economy           Economy[]
+  customCommands    CustomCommand[]
+  levelRewards      LevelReward[]
+}
+
+model Ticket {
+  id            String   @id @default(cuid())
+  guildId       String
+  guild         Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  channelId     String   @unique
+  userId        String
+  category      String
+  status        String   @default("open")
+  claimedBy     String?
+  priority      String   @default("normal")
+  createdAt     DateTime @default(now())
+  closedAt      DateTime?
+  transcript    String?
+  rating        Int?
+  staffNotes    String?
+  closedBy      String?
+  reopenedBy    String?
+  deletedBy     String?
+  type          String   @default("general")
+  staffRoleId   String?
+
+  messages      TicketMessage[]
+}
+
+model Application {
+  id          String   @id @default(cuid())
+  guildId     String
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  formId      String
+  userId      String
+  answers     String
+  status      String   @default("pending")
+  reviewedBy  String?
+  reviewNotes String?
+  createdAt   DateTime @default(now())
+  reviewedAt  DateTime?
+  type        String   @default("staff")
+  moreInfo    String?
+}
