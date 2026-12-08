@@ -368,7 +368,6 @@ export async function handleApplicationSelect(interaction: StringSelectMenuInter
     await interaction.reply({ content: 'This application form has no questions configured yet.', ephemeral: true });
     return;
   }
-  const token = randomUUID().replace(/-/g, '').slice(0, 20);
   const createdAt = Date.now();
   const savedDraft = await client.prisma.application.create({
     data: { guildId: interaction.guildId!, formId: type, userId: interaction.user.id, answers: '{}', status: 'draft', type, reviewNotes: JSON.stringify({ form, nextIndex: 0, createdAt }) },
