@@ -5,18 +5,23 @@ import { Strategy as DiscordStrategy } from 'passport-discord';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { PrismaClient } from '@prisma/client';
+import { Pool } from 'pg';
+import connectPgSimple from 'connect-pg-simple';
 
 const PERMANENT_OWNER_ID = '1438172505423478916';
 function isOwner(userId: string) { return userId === PERMANENT_OWNER_ID; }
 
-dotenv.config({ path: path.join(__dirname, '../../.env') });
+dotenv.config({ path: path.join(process.cwd(), '.env') });
 
-if (!process.env.DASHBOARD_SECRET || !process.env.CLIENT_ID || !process.env.CLIENT_SECRET || !process.env.REDIRECT_URI) {
-  console.warn('Dashboard is disabled until DASHBOARD_SECRET, CLIENT_ID, CLIENT_SECRET and REDIRECT_URI are configured.');
-} else {
+const required = ['DASHBOARD_SECRET', 'CLIENT_ID', 'CLIENT_SECRET', 'REDIRECT_URI', 'DATABASE_URL'];
+const missing = required.filter((key) => !process.env[key]);
+if (missing.length) throw new Error(`Missing dashboard environment variables: ${missing.join(', ')}`);
+
 const app = express();
-app.set('trust proxy', 1); // Bot-Hosting terminates HTTPS at its edge proxy.
+app.set('trust proxy', 1);
 const prisma = new PrismaClient();
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL?.includes('sslmode=require') ? { rejectUnauthorized: false } : undefined });
+const PgStore = connectPgSimple(session);
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '../views'));
@@ -25,7 +30,8 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(session({
-  secret: process.env.DASHBOARD_SECRET,
+  store: new PgStore({ pool, tableName: 'dashboard_sessions', createTableIfMissing: true }),
+  secret: process.env.DASHBOARD_SECRET!,
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -226,8 +232,9 @@ app.get('/owner', ensureAuth, async (req: any, res) => {
   res.render('owner', { user: req.user, guilds, totalGuilds, uptime: process.uptime() });
 });
 
-const PORT = Number(process.env.SERVER_PORT || process.env.DASHBOARD_PORT || 3000);
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Lighting Bot dashboard listening on port ${PORT}`);
-});
+export default app;
+
+if (!process.env.VERCEL) {
+  const PORT = Number(process.env.SERVER_PORT || process.env.DASHBOARD_PORT || 3000);
+  app.listen(PORT, '0.0.0.0', () => console.log(`Lighting Bot dashboard listening on port ${PORT}`));
 }
