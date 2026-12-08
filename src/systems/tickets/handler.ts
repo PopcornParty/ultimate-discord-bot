@@ -30,23 +30,21 @@ function ticketControls(ticketId: string) {
   return [primary, secondary];
 }
 
-async function hasTicketStaffAccess(
+function hasTicketStaffAccess(
   interaction: ButtonInteraction | ModalSubmitInteraction,
   ticket: { type: string; staffRoleId: string | null },
   cfg: Awaited<ReturnType<typeof getDashboardConfig>>,
-): Promise<boolean> {
+): boolean {
   if (isOwner(interaction.user.id)) return true;
-  if (!interaction.guild) return false;
-  const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
-  if (!member) return false;
-  if (ticket.type === 'spawner') {
-    return Boolean(cfg.spawnerRoleId && member.roles.cache.has(cfg.spawnerRoleId));
-  }
-  return Boolean(
-    (ticket.staffRoleId && member.roles.cache.has(ticket.staffRoleId)) ||
-    (cfg.staffRoleId && member.roles.cache.has(cfg.staffRoleId)) ||
-    (cfg.ticketManagerRoleId && member.roles.cache.has(cfg.ticketManagerRoleId))
-  );
+  const member = interaction.member;
+  if (!member || !('roles' in member)) return false;
+  const roles = member.roles;
+  const hasRole = (roleId?: string) => {
+    if (!roleId) return false;
+    return Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId);
+  };
+  if (ticket.type === 'spawner') return hasRole(cfg.spawnerRoleId);
+  return hasRole(ticket.staffRoleId) || hasRole(cfg.staffRoleId) || hasRole(cfg.ticketManagerRoleId);
 }
 
 function closedControls(ticketId: string) {
@@ -130,7 +128,7 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
   }
 
   const cfg = await getDashboardConfig(client, ticket.guildId);
-  const isStaff = await hasTicketStaffAccess(interaction, ticket, cfg);
+  const isStaff = hasTicketStaffAccess(interaction, ticket, cfg);
 
   if (action === 'info') {
     const embed = new EmbedBuilder()
