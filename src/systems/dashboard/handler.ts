@@ -41,17 +41,21 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
 
   if (action === 'overview') {
     const embed = new EmbedBuilder()
-      .setTitle('Overview')
-      .setDescription('Current server configuration')
+      .setColor(DASH_RED)
+      .setTitle('📊 Server setup overview')
+      .setDescription('A live snapshot of the configuration saved for this server. Anything marked **Not set** still needs attention.')
       .addFields(
-        { name: 'Staff', value: cfg.staffRoleId ? `<@&${cfg.staffRoleId}>` : 'Not set' },
-        { name: 'Spawner Team', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not set' },
-        { name: 'Ticket Manager', value: cfg.ticketManagerRoleId ? `<@&${cfg.ticketManagerRoleId}>` : 'Not set' },
-        { name: 'App Review Channel', value: cfg.appReviewChannelId ? `<#${cfg.appReviewChannelId}>` : 'Not set' },
-        { name: 'Ticket Log', value: cfg.ticketLogChannelId ? `<#${cfg.ticketLogChannelId}>` : 'Not set' },
+        { name: 'Staff', value: cfg.staffRoleId ? `<@&${cfg.staffRoleId}>` : 'Not set', inline: true },
+        { name: 'Spawner Team', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not set', inline: true },
+        { name: 'Ticket Manager', value: cfg.ticketManagerRoleId ? `<@&${cfg.ticketManagerRoleId}>` : 'Not set', inline: true },
+        { name: 'App Review Channel', value: cfg.appReviewChannelId ? `<#${cfg.appReviewChannelId}>` : 'Not set', inline: true },
+        { name: 'Ticket Log', value: cfg.ticketLogChannelId ? `<#${cfg.ticketLogChannelId}>` : 'Not set', inline: true },
+        { name: 'Ticket categories', value: String(cfg.ticketCategories?.length || 0), inline: true },
+        { name: 'Enabled application forms', value: String(Object.values(cfg.appForms || {}).filter(form => form.enabled).length), inline: true },
       )
-      .setColor(0xff0000);
-    await interaction.reply({ embeds: [embed], ephemeral: true });
+      .setFooter({ text: 'Configuration is saved per server' })
+      .setTimestamp();
+    await interaction.reply({ embeds: [embed], components: [dashboardNav()], ephemeral: true });
     return;
   }
 
@@ -65,7 +69,12 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const row3 = new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
       new RoleSelectMenuBuilder().setCustomId('dash_set_ticketmgr').setPlaceholder('Select Ticket Manager role').setMinValues(1).setMaxValues(1),
     );
-    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('🛡️ Role management').setDescription('Choose the roles that control staff access across the bot. Category-specific roles can be configured in **Tickets → Categories**.').addFields(\n      { name: 'Staff', value: cfg.staffRoleId ? `<@&${cfg.staffRoleId}>` : 'Not configured', inline: true },\n      { name: 'Spawner Team', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not configured', inline: true },\n      { name: 'Ticket Manager', value: cfg.ticketManagerRoleId ? `<@&${cfg.ticketManagerRoleId}>` : 'Not configured', inline: true },\n    );\n    await interaction.reply({ embeds: [embed], components: [row, row2, row3, dashboardNav()], ephemeral: true });
+    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('🛡️ Role management').setDescription('Choose the roles that control staff access across the bot. Category-specific roles can be configured in **Tickets → Categories**.').addFields(
+      { name: 'Staff', value: cfg.staffRoleId ? `<@&${cfg.staffRoleId}>` : 'Not configured', inline: true },
+      { name: 'Spawner Team', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not configured', inline: true },
+      { name: 'Ticket Manager', value: cfg.ticketManagerRoleId ? `<@&${cfg.ticketManagerRoleId}>` : 'Not configured', inline: true },
+    );
+    await interaction.reply({ embeds: [embed], components: [row, row2, row3, dashboardNav()], ephemeral: true });
     return;
   }
 
@@ -73,7 +82,8 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const row = new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
       new RoleSelectMenuBuilder().setCustomId('dash_set_spawner').setPlaceholder('Select the Spawner Team role').setMinValues(1).setMaxValues(1),
     );
-    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('🧰 Spawner Team access').setDescription('Spawner Team tickets are private. Access is limited to the ticket creator, the selected Spawner Team role and the bot. General staff roles do not automatically gain access.').addFields({ name: 'Current role', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not configured' });\n    await interaction.reply({ embeds: [embed], components: [row, dashboardNav()], ephemeral: true });
+    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('🧰 Spawner Team access').setDescription('Spawner Team tickets are private. Access is limited to the ticket creator, the selected Spawner Team role and the bot. General staff roles do not automatically gain access.').addFields({ name: 'Current role', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not configured' });
+    await interaction.reply({ embeds: [embed], components: [row, dashboardNav()], ephemeral: true });
     return;
   }
 
@@ -90,7 +100,13 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const row4 = new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
       new ChannelSelectMenuBuilder().setCustomId('dash_set_appchannel').setPlaceholder('Application review channel').addChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1),
     );
-    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('📝 Application review settings').setDescription('Assign a reviewer role for each application type and choose where new submissions are sent.').addFields(\n      { name: 'Builder reviewers', value: cfg.builderReviewerRoleId ? `<@&${cfg.builderReviewerRoleId}>` : 'Not configured', inline: true },\n      { name: 'Staff reviewers', value: cfg.staffReviewerRoleId ? `<@&${cfg.staffReviewerRoleId}>` : 'Not configured', inline: true },\n      { name: 'Partner Manager reviewers', value: cfg.partnerReviewerRoleId ? `<@&${cfg.partnerReviewerRoleId}>` : 'Not configured', inline: true },\n      { name: 'Review channel', value: cfg.appReviewChannelId ? `<#${cfg.appReviewChannelId}>` : 'Not configured' },\n    );\n    await interaction.reply({ embeds: [embed], components: [row, row2, row3, row4, dashboardNav()], ephemeral: true });
+    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('📝 Application review settings').setDescription('Assign a reviewer role for each application type and choose where new submissions are sent.').addFields(
+      { name: 'Builder reviewers', value: cfg.builderReviewerRoleId ? `<@&${cfg.builderReviewerRoleId}>` : 'Not configured', inline: true },
+      { name: 'Staff reviewers', value: cfg.staffReviewerRoleId ? `<@&${cfg.staffReviewerRoleId}>` : 'Not configured', inline: true },
+      { name: 'Partner Manager reviewers', value: cfg.partnerReviewerRoleId ? `<@&${cfg.partnerReviewerRoleId}>` : 'Not configured', inline: true },
+      { name: 'Review channel', value: cfg.appReviewChannelId ? `<#${cfg.appReviewChannelId}>` : 'Not configured' },
+    );
+    await interaction.reply({ embeds: [embed], components: [row, row2, row3, row4, dashboardNav()], ephemeral: true });
     return;
   }
 
@@ -98,7 +114,8 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const row = new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
       new ChannelSelectMenuBuilder().setCustomId('dash_set_ticketlog').setPlaceholder('Ticket log / transcript channel').addChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1),
     );
-    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('📁 Ticket logs & transcripts').setDescription('Choose the private staff channel where ticket activity and transcript records should be sent.').addFields({ name: 'Current channel', value: cfg.ticketLogChannelId ? `<#${cfg.ticketLogChannelId}>` : 'Not configured' });\n    await interaction.reply({ embeds: [embed], components: [row, dashboardNav()], ephemeral: true });
+    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('📁 Ticket logs & transcripts').setDescription('Choose the private staff channel where ticket activity and transcript records should be sent.').addFields({ name: 'Current channel', value: cfg.ticketLogChannelId ? `<#${cfg.ticketLogChannelId}>` : 'Not configured' });
+    await interaction.reply({ embeds: [embed], components: [row, dashboardNav()], ephemeral: true });
     return;
   }
 
@@ -251,9 +268,13 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
   if (action === 'tickets' || action === 'categories') {
     const cats = cfg.ticketCategories || [];
     const embed = new EmbedBuilder()
-      .setTitle('Ticket Categories')
-      .setDescription(cats.map(c => `**${c.name}** (${c.id}) — ${c.special === 'spawner' ? 'Spawner Team role' : c.staffRoleId ? `<@&${c.staffRoleId}>` : 'Global staff role'}`).join('\n') || 'None')
-      .setColor(0xff0000);
+      .setColor(DASH_RED)
+      .setTitle('🎫 Ticket categories')
+      .setDescription('Configure the support routes members can open. Assign a dedicated role to keep each queue with the right team.')
+      .addFields({
+        name: `Configured categories • ${cats.length}`,
+        value: cats.map(c => `**${c.name}**\\n${c.description || 'No description'}\\n${c.special === 'spawner' ? '🔒 Spawner Team only' : c.staffRoleId ? `👥 <@&${c.staffRoleId}>` : '👥 Global staff role'}`).join('\\n\\n').slice(0, 3900) || 'No categories yet.',
+      });
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId('dash_add_category').setLabel('Add Category').setStyle(ButtonStyle.Success),
     );
@@ -263,7 +284,8 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       new StringSelectMenuBuilder().setCustomId('dash_category_staff').setPlaceholder('Choose a category to assign a staff role')
         .addOptions(selectable.map(c => ({ label: c.name.slice(0, 100), value: c.id }))),
     ));
-    components.push(dashboardNav());\n    await interaction.reply({ embeds: [embed], components, ephemeral: true });
+    components.push(dashboardNav());
+    await interaction.reply({ embeds: [embed], components, ephemeral: true });
     return;
   }
 
