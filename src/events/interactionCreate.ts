@@ -84,7 +84,7 @@ async function handleSelectMenu(interaction: StringSelectMenuInteraction, client
     await handleApplicationSelect(interaction, client);
     return;
   }
-  if (customId === 'dash_section' || customId.startsWith('dash_set_') || customId === 'dash_form_type') {
+  if (customId === 'dash_section' || customId.startsWith('dash_set_') || customId === 'dash_form_type' || customId === 'dash_category_staff') {
     const { handleDashboardSelect, handleDashboardRoleSelect, handleDashboardChannelSelect } = await import('../systems/dashboard/handler');
     if (customId.includes('channel')) await handleDashboardChannelSelect(interaction, client);
     else if (customId.startsWith('dash_set_')) await handleDashboardRoleSelect(interaction, client);
