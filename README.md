@@ -36,7 +36,17 @@ In the development environment used to prepare this repository:
 - Prisma client generation was not completed because the Prisma CLI package could not be fully installed.
 - A full `tsc` build of the project has not been successfully completed in this environment.
 
-### Setup (for a machine with a working npm)
+### Deploying the dashboard and ticket/application updates
+
+The dashboard feature adds fields to the existing SQLite-backed Prisma models. **Before starting the updated bot against an existing database**, make a backup of the SQLite database from your hosting provider, then run this once from the repository root in the bot's environment:
+
+```bash
+bunx prisma db push
+```
+
+This synchronises the Prisma schema with the existing database. Do not delete the database or use a reset command. After the command completes successfully, start the bot using the existing hosting startup command. No startup-command change is required.
+
+## Setup (for a machine with a working npm)
 
 ```bash
 npm install

@@ -22,6 +22,7 @@ model Guild {
   economyEnabled    Boolean  @default(true)
   botNickname       String?
   botAvatarUrl      String?
+  dashboardConfig   String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -47,7 +48,6 @@ model GuildSettings {
   id        String @id @default(cuid())
   guildId   String @unique
   guild     Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
-
   antiSpamEnabled     Boolean @default(false)
   antiRaidEnabled     Boolean @default(false)
   antiNukeEnabled     Boolean @default(false)
@@ -56,13 +56,10 @@ model GuildSettings {
   linkFilterEnabled   Boolean @default(false)
   massMentionLimit    Int     @default(5)
   autoModPunish       String  @default("warn")
-
   ticketCooldown      Int     @default(60)
   maxTicketsPerUser   Int     @default(3)
   autoCloseInactive   Int     @default(0)
-
   appCooldown         Int     @default(3600)
-
   logMemberJoin       Boolean @default(true)
   logMemberLeave      Boolean @default(true)
   logMessageDelete    Boolean @default(true)
@@ -70,7 +67,6 @@ model GuildSettings {
   logRoleChanges      Boolean @default(true)
   logChannelChanges   Boolean @default(true)
   logModActions       Boolean @default(true)
-
   welcomeMessage      String?
   goodbyeMessage      String?
   welcomeEmbed        String?
@@ -102,6 +98,14 @@ model Ticket {
   priority      String   @default("normal")
   createdAt     DateTime @default(now())
   closedAt      DateTime?
+  transcript    String?
+  rating        Int?
+  staffNotes    String?
+  closedBy      String?
+  reopenedBy    String?
+  deletedBy     String?
+  type          String   @default("general")
+  staffRoleId   String?
   messages      TicketMessage[]
 }
 
@@ -123,32 +127,41 @@ model ApplicationForm {
   description String?
   questions   String
   enabled     Boolean @default(true)
-  applications Application[]
+  reviewerRoles String?
+  acceptRoleId String?
+  acceptMessage String?
+  rejectMessage String?
+  cooldown    Int    @default(86400)
+  createdAt   DateTime @default(now())
 }
 
 model Application {
-  id        String   @id @default(cuid())
-  guildId   String
-  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
-  formId    String
-  form      ApplicationForm @relation(fields: [formId], references: [id], onDelete: Cascade)
-  userId    String
-  answers   String
-  status    String   @default("pending")
-  reviewerId String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model Warning {
   id          String   @id @default(cuid())
   guildId     String
   guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  formId      String
   userId      String
-  moderatorId String
-  reason      String
-  caseId      Int?
+  answers     String
+  status      String   @default("pending")
+  reviewerId  String?
+  reviewedBy  String?
+  reviewNotes String?
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  reviewedAt  DateTime?
+  type        String   @default("staff")
+  moreInfo    String?
+}
+
+model Warning {
+  id        String   @id @default(cuid())
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  userId    String
+  moderatorId String
+  reason    String?
+  caseId    Int?
+  createdAt DateTime @default(now())
 }
 
 model Case {
@@ -156,9 +169,9 @@ model Case {
   guildId     String
   guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
   caseNumber  Int
-  type        String
   userId      String
   moderatorId String
+  type        String
   reason      String?
   createdAt   DateTime @default(now())
 
@@ -166,15 +179,14 @@ model Case {
 }
 
 model Level {
-  id          String   @id @default(cuid())
-  guildId     String
-  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
-  userId      String
-  xp          Int      @default(0)
-  level       Int      @default(0)
-  messages    Int      @default(0)
+  id        String @id @default(cuid())
+  guildId   String
+  guild     Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  userId    String
+  xp        Int    @default(0)
+  level     Int    @default(0)
+  messages  Int    @default(0)
   lastMessage DateTime?
-
   @@unique([guildId, userId])
 }
 
@@ -246,7 +258,6 @@ model Economy {
   balance   Int    @default(0)
   bank      Int    @default(0)
   lastDaily DateTime?
-
   @@unique([guildId, userId])
 }
 
@@ -258,7 +269,6 @@ model CustomCommand {
   response    String
   embed       String?
   enabled     Boolean @default(true)
-
   @@unique([guildId, name])
 }
 
@@ -268,7 +278,6 @@ model LevelReward {
   guild   Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
   level   Int
   roleId  String
-
   @@unique([guildId, level])
 }
 
