@@ -10,7 +10,6 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { randomUUID } from 'crypto';
 import { UltimateClient } from '../../client';
 import { isOwner } from '../../constants';
 import { getDashboardConfig, AppFormConfig } from '../dashboard/config';
@@ -125,7 +124,6 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
       if (saved && saved.status === 'draft' && saved.userId === interaction.user.id && saved.guildId === interaction.guildId) {
         try {
           const meta = JSON.parse(saved.reviewNotes || '{}');
-          const cfg = await getDashboardConfig(client, saved.guildId);
           const form = meta.form as AppFormConfig;
           if (form?.questions && Number.isInteger(meta.nextIndex)) {
             draft = { appId: saved.id, guildId: saved.guildId, userId: saved.userId, type: saved.type as AppType, form, answers: JSON.parse(saved.answers || '{}'), nextIndex: meta.nextIndex, createdAt: meta.createdAt || Date.now() };
@@ -170,7 +168,6 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
       await interaction.reply({ content: 'This application form has no questions configured yet. Please contact the server owner.', ephemeral: true });
       return;
     }
-    const token = randomUUID().replace(/-/g, '').slice(0, 20);
     const createdAt = Date.now();
     const savedDraft = await client.prisma.application.create({
       data: {
