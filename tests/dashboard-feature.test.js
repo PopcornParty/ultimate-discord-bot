@@ -32,7 +32,7 @@ check(applications.includes('reviewerHasAccess') && applications.includes('updat
 const routes = read('src/events/interactionCreate.ts');
 check(routes.includes("customId.startsWith('dash_')") && routes.includes("customId.startsWith('app_modal_')"), 'dashboard and application interactions are routed');
 check(tickets.includes('return [primary, secondary]') && !tickets.includes('components: [ticketControls('), 'ticket controls use valid Discord action-row limits');
-check(tickets.includes("ticket.type === 'spawner'") && tickets.includes("ticket.type !== 'spawner'"), 'Spawner Team ticket permissions exclude general staff roles');
+check(tickets.includes("if (ticket.type === 'spawner') return hasRole(cfg.spawnerRoleId)") && tickets.includes('return hasRole(ticket.staffRoleId) || hasRole(cfg.staffRoleId) || hasRole(cfg.ticketManagerRoleId)'), 'Spawner Team ticket permissions exclude general staff roles');
 check(tickets.includes('Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId)'), 'ticket permissions support both Discord interaction role payload formats');
 check(applications.includes('Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId)'), 'application reviewer checks support both Discord interaction role payload formats');
 check(read('src/events/interactionCreate.ts').includes("customId.startsWith('ticket_rename_')"), 'ticket rename modal submissions are routed to the ticket handler');
