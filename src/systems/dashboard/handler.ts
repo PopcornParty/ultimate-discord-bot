@@ -142,7 +142,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
   }
 
   if (action.startsWith('form_q')) {
-    const match = action.match(/^form_q(edit|up|down|remove)_([a-z]+)_(\\d+)$/);
+    const match = action.match(/^form_q(edit|up|down|remove)_([a-z]+)_(\d+)$/);
     if (!match) {
       await interaction.reply({ content: 'Invalid question action.', ephemeral: true });
       return;
