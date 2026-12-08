@@ -21,6 +21,7 @@ function ticketControls(ticketId: string) {
     new ButtonBuilder().setCustomId(`ticket_claim_${ticketId}`).setLabel('Claim').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`ticket_close_${ticketId}`).setLabel('Close').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`ticket_info_${ticketId}`).setLabel('Info').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`ticket_rename_${ticketId}`).setLabel('Rename').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`ticket_add_${ticketId}`).setLabel('Add User').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`ticket_remove_${ticketId}`).setLabel('Remove User').setStyle(ButtonStyle.Danger),
   );
@@ -127,8 +128,26 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
     return;
   }
 
-  if (!isStaff && action !== 'close') {
-    await interaction.reply({ content: 'Only staff or the ticket creator can do that.', ephemeral: true });
+  const isCreator = interaction.user.id === ticket.userId;
+  const staffOnly = ['claim', 'reopen', 'delete', 'confirmdelete', 'add', 'remove', 'rename'];
+  if (staffOnly.includes(action) && !isStaff) {
+    await interaction.reply({ content: 'Only configured ticket staff can do that.', ephemeral: true });
+    return;
+  }
+  if (action === 'close' && !isStaff && !isCreator) {
+    await interaction.reply({ content: 'Only the ticket creator or ticket staff can close this ticket.', ephemeral: true });
+    return;
+  }
+  if (action === 'close' && ticket.status === 'closed') {
+    await interaction.reply({ content: 'This ticket is already closed.', ephemeral: true });
+    return;
+  }
+  if (action === 'reopen' && ticket.status !== 'closed') {
+    await interaction.reply({ content: 'This ticket is not closed.', ephemeral: true });
+    return;
+  }
+  if (action === 'claim' && ticket.status === 'closed') {
+    await interaction.reply({ content: 'Reopen this ticket before claiming it.', ephemeral: true });
     return;
   }
 
@@ -183,6 +202,15 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
     return;
   }
 
+  if (action === 'rename') {
+    const modal = new ModalBuilder().setCustomId(`ticket_rename_${ticketId}`).setTitle('Rename Ticket');
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(
+      new TextInputBuilder().setCustomId('name').setLabel('New channel name').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(90)
+    ));
+    await interaction.showModal(modal);
+    return;
+  }
+
   if (action === 'add' || action === 'remove') {
     const modal = new ModalBuilder()
       .setCustomId(`ticket_user_${action}_${ticketId}`)
@@ -195,6 +223,30 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
 }
 
 export async function handleTicketModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
+  if (interaction.customId.startsWith('ticket_rename_')) {
+    const ticketId = interaction.customId.slice('ticket_rename_'.length);
+    const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
+    const cfg = ticket ? await getDashboardConfig(client, ticket.guildId) : null;
+    const memberRoles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
+    const allowed = isOwner(interaction.user.id) || Boolean(cfg && (
+      (cfg.staffRoleId && memberRoles?.has(cfg.staffRoleId)) ||
+      (cfg.ticketManagerRoleId && memberRoles?.has(cfg.ticketManagerRoleId)) ||
+      (ticket?.type === 'spawner' && cfg.spawnerRoleId && memberRoles?.has(cfg.spawnerRoleId))
+    ));
+    if (!ticket || !allowed || !interaction.channel || !('setName' in interaction.channel)) {
+      await interaction.reply({ content: 'You are not authorised to rename this ticket.', ephemeral: true });
+      return;
+    }
+    const name = interaction.fields.getTextInputValue('name').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').slice(0, 90);
+    if (!name) {
+      await interaction.reply({ content: 'Enter a valid channel name.', ephemeral: true });
+      return;
+    }
+    await interaction.channel.setName(name);
+    await interaction.reply({ content: `Ticket renamed to **${name}**.`, ephemeral: true });
+    return;
+  }
+
   if (interaction.customId.startsWith('ticket_user_')) {
     const parts = interaction.customId.split('_');
     const action = parts[2];
@@ -205,12 +257,31 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
       await interaction.reply({ content: 'Ticket not found.', ephemeral: true });
       return;
     }
-    if (action === 'add') {
-      await interaction.channel.permissionOverwrites.edit(userId, { ViewChannel: true, SendMessages: true }).catch(() => {});
-      await interaction.reply({ content: `Added <@${userId}> to the ticket.` });
-    } else {
-      await interaction.channel.permissionOverwrites.edit(userId, { ViewChannel: false }).catch(() => {});
-      await interaction.reply({ content: `Removed <@${userId}> from the ticket.` });
+    const cfg = await getDashboardConfig(client, ticket.guildId);
+    const roles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
+    const allowed = isOwner(interaction.user.id) || Boolean(
+      (cfg.staffRoleId && roles?.has(cfg.staffRoleId)) ||
+      (cfg.ticketManagerRoleId && roles?.has(cfg.ticketManagerRoleId)) ||
+      (ticket.type === 'spawner' && cfg.spawnerRoleId && roles?.has(cfg.spawnerRoleId))
+    );
+    if (!allowed) {
+      await interaction.reply({ content: 'Only ticket staff can change ticket access.', ephemeral: true });
+      return;
+    }
+    if (!/^\d{17,20}$/.test(userId) || userId === ticket.userId || userId === client.user?.id) {
+      await interaction.reply({ content: 'Enter a valid user ID other than the ticket creator or bot.', ephemeral: true });
+      return;
+    }
+    try {
+      if (action === 'add') {
+        await interaction.channel.permissionOverwrites.edit(userId, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
+        await interaction.reply({ content: `Added <@${userId}> to the ticket.` });
+      } else {
+        await interaction.channel.permissionOverwrites.delete(userId);
+        await interaction.reply({ content: `Removed <@${userId}> from the ticket.` });
+      }
+    } catch {
+      await interaction.reply({ content: 'Could not update that user’s ticket permissions. Check the ID and bot permissions.', ephemeral: true });
     }
     return;
   }
