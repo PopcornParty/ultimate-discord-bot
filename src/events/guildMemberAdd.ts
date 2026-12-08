@@ -28,7 +28,7 @@ export default {
     if (settings?.welcomeChannelId) {
       const channel = guild.channels.cache.get(settings.welcomeChannelId);
       if (channel && channel.isTextBased() && 'send' in channel) {
-        const replace = (value: string) => value.replace(/\\{user\\}/g, member.toString()).replace(/\\{server\\}/g, guild.name).replace(/\\{count\\}/g, guild.memberCount.toString());
+        const replace = (value: string) => value.split('{user}').join(member.toString()).split('{server}').join(guild.name).split('{count}').join(guild.memberCount.toString());
         const message = settings.settings?.welcomeMessage ? replace(settings.settings.welcomeMessage) : '';
         let embed: EmbedBuilder | undefined;
         try {
