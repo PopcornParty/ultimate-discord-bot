@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } from 'discord.js';
 import { UltimateClient } from '../../client';
 
 export default {
@@ -7,14 +7,14 @@ export default {
     .setDescription('Start a giveaway')
     .addStringOption(option => option.setName('prize').setDescription('Prize').setRequired(true))
     .addIntegerOption(option => option.setName('winners').setDescription('Number of winners').setRequired(true))
-    .addIntegerOption(option => option.setName('duration').setDescription('Duration in minutes').setRequired(true)),
+    .addIntegerOption(option => option.setName('duration').setDescription('Duration in minutes (1–10080)').setRequired(true).setMinValue(1).setMaxValue(10080))\n    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
     const prize = interaction.options.getString('prize', true);
     const winners = interaction.options.getInteger('winners', true);
     const duration = interaction.options.getInteger('duration', true);
 
-    const endsAt = new Date(Date.now() + duration * 60 * 1000);
+    if (winners < 1 || winners > 20) return interaction.reply({ content: 'Choose between 1 and 20 winners.', ephemeral: true });\n    const endsAt = new Date(Date.now() + duration * 60 * 1000);
 
     const embed = new EmbedBuilder()
       .setTitle('\u{1F389} GIVEAWAY \u{1F389}')
