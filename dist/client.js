@@ -43,6 +43,12 @@ const dotenv = __importStar(require("dotenv"));
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
 dotenv.config();
+// This bot uses SQLite. Some hosting panels provide an empty or incompatible
+// DATABASE_URL by default, so fall back to a local SQLite file when needed.
+if (!process.env.DATABASE_URL?.startsWith('file:')) {
+    console.warn('DATABASE_URL is missing or is not a SQLite file URL; using file:./dev.db');
+    process.env.DATABASE_URL = 'file:./dev.db';
+}
 class UltimateClient extends discord_js_1.Client {
     commands = new discord_js_1.Collection();
     prisma;
