@@ -110,9 +110,14 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       return;
     }
     const embed = new EmbedBuilder()
-      .setTitle(`Application Form: ${form.title}`)
-      .setDescription(`${form.description}\n\n**Status:** ${form.enabled ? 'Enabled' : 'Disabled'}\n**Questions:** ${form.questions.length}\n\n${form.questions.map((q, i) => `**${i + 1}.** ${q.label} — ${q.style}, ${q.required ? 'required' : 'optional'}`).join('\n') || 'No questions yet.'}`)
-      .setColor(0xff0000);
+      .setColor(DASH_RED)
+      .setTitle(`📝 ${form.title}`)
+      .setDescription(`${form.description || 'No description yet.'}\n\n**Status:** ${form.enabled ? '🟢 Accepting applications' : '⚪ Disabled'}  •  **Questions:** ${form.questions.length}/25`)
+      .addFields({
+        name: 'Form questions',
+        value: form.questions.map((q, i) => `**${i + 1}.** ${q.label}\n${q.style} • ${q.required ? 'Required' : 'Optional'}`).join('\n\n').slice(0, 3900) || 'No questions yet — add your first question below.',
+      })
+      .setFooter({ text: 'Select a question below to edit, reorder or remove it' });
     const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId(`dash_form_add_${type}`).setLabel('Add Question').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId(`dash_form_edit_${type}`).setLabel('Edit Last Question').setStyle(ButtonStyle.Primary),
