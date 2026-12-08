@@ -37,5 +37,8 @@ check(dash.includes('action.match(/^form_q(edit|up|down|remove)_([a-z]+)_(\\d+)$
 const config = read('src/systems/dashboard/config.ts');
 check(config.includes('structuredClone(DEFAULT_CATEGORIES)') && config.includes('structuredClone(DEFAULT_FORMS)'), 'default dashboard config is cloned before edits');
 check(!dash.includes(".join('\\\\n')"), 'dashboard lists use real line breaks');
+check(applications.includes("status: 'draft'") && applications.includes('reviewNotes: JSON.stringify({ form, nextIndex: 0, createdAt })'), 'application drafts are persisted in SQLite');
+check(applications.includes("where: { id: token }") && applications.includes("status === 'draft'") && applications.includes("reviewNotes || '{}'"), 'unfinished applications can be restored after a bot restart');
+check(applications.includes("status: 'pending', reviewNotes: null"), 'completed draft is promoted to pending without duplicating the application');
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
