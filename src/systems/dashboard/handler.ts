@@ -11,6 +11,7 @@ import {
   TextInputStyle,
   RoleSelectMenuBuilder,
   ChannelSelectMenuBuilder,
+  StringSelectMenuBuilder,
   ChannelType,
 } from 'discord.js';
 import { UltimateClient } from '../../client';
