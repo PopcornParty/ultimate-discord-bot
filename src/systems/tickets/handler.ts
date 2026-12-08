@@ -17,14 +17,17 @@ import { isOwner } from '../../constants';
 import { getDashboardConfig } from '../dashboard/config';
 
 function ticketControls(ticketId: string) {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+  const primary = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`ticket_claim_${ticketId}`).setLabel('Claim').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`ticket_close_${ticketId}`).setLabel('Close').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`ticket_info_${ticketId}`).setLabel('Info').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`ticket_rename_${ticketId}`).setLabel('Rename').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`ticket_add_${ticketId}`).setLabel('Add User').setStyle(ButtonStyle.Success),
+  );
+  const secondary = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`ticket_remove_${ticketId}`).setLabel('Remove User').setStyle(ButtonStyle.Danger),
   );
+  return [primary, secondary];
 }
 
 function closedControls(ticketId: string) {
@@ -86,7 +89,7 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
     .setTimestamp();
 
   const ping = staffRoleId ? `<@&${staffRoleId}>` : '';
-  await channel.send({ content: `${interaction.user} ${ping}`, embeds: [embed], components: [ticketControls(ticket.id)] });
+  await channel.send({ content: `${interaction.user} ${ping}`, embeds: [embed], components: ticketControls(ticket.id) });
   await interaction.reply({ content: `Ticket created: ${channel}`, ephemeral: true });
 
   if (cfg.ticketLogChannelId) {
@@ -108,11 +111,16 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
   }
 
   const cfg = await getDashboardConfig(client, ticket.guildId);
-  const isStaff = isOwner(interaction.user.id) ||
-    (ticket.staffRoleId && interaction.member && 'roles' in interaction.member && (interaction.member.roles as any).cache?.has(ticket.staffRoleId)) ||
-    (cfg.staffRoleId && interaction.member && 'roles' in interaction.member && (interaction.member.roles as any).cache?.has(cfg.staffRoleId)) ||
-    (cfg.ticketManagerRoleId && interaction.member && 'roles' in interaction.member && (interaction.member.roles as any).cache?.has(cfg.ticketManagerRoleId)) ||
-    (ticket.type === 'spawner' && cfg.spawnerRoleId && interaction.member && 'roles' in interaction.member && (interaction.member.roles as any).cache?.has(cfg.spawnerRoleId));
+  const memberRoles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
+  const isSpawnerTicket = ticket.type === 'spawner';
+  const isStaff = isOwner(interaction.user.id) || Boolean(
+    (isSpawnerTicket && cfg.spawnerRoleId && memberRoles?.has(cfg.spawnerRoleId)) ||
+    (!isSpawnerTicket && (
+      (ticket.staffRoleId && memberRoles?.has(ticket.staffRoleId)) ||
+      (cfg.staffRoleId && memberRoles?.has(cfg.staffRoleId)) ||
+      (cfg.ticketManagerRoleId && memberRoles?.has(cfg.ticketManagerRoleId))
+    ))
+  );
 
   if (action === 'info') {
     const embed = new EmbedBuilder()
@@ -178,7 +186,7 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
     if (channel && 'permissionOverwrites' in channel) {
       await channel.permissionOverwrites.edit(ticket.userId, { SendMessages: true }).catch(() => {});
     }
-    await interaction.reply({ content: `Ticket reopened by ${interaction.user}.`, components: [ticketControls(ticketId)] });
+    await interaction.reply({ content: `Ticket reopened by ${interaction.user}.`, components: ticketControls(ticketId) });
     return;
   }
 
@@ -229,11 +237,13 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
     const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
     const cfg = ticket ? await getDashboardConfig(client, ticket.guildId) : null;
     const memberRoles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
-    const allowed = isOwner(interaction.user.id) || Boolean(cfg && (
-      (ticket?.staffRoleId && memberRoles?.has(ticket.staffRoleId)) ||
-      (cfg.staffRoleId && memberRoles?.has(cfg.staffRoleId)) ||
-      (cfg.ticketManagerRoleId && memberRoles?.has(cfg.ticketManagerRoleId)) ||
-      (ticket?.type === 'spawner' && cfg.spawnerRoleId && memberRoles?.has(cfg.spawnerRoleId))
+    const allowed = isOwner(interaction.user.id) || Boolean(cfg && ticket && (
+      (ticket.type === 'spawner' && cfg.spawnerRoleId && memberRoles?.has(cfg.spawnerRoleId)) ||
+      (ticket.type !== 'spawner' && (
+        (ticket.staffRoleId && memberRoles?.has(ticket.staffRoleId)) ||
+        (cfg.staffRoleId && memberRoles?.has(cfg.staffRoleId)) ||
+        (cfg.ticketManagerRoleId && memberRoles?.has(cfg.ticketManagerRoleId))
+      ))
     ));
     if (!ticket || !allowed || !interaction.channel || !('setName' in interaction.channel)) {
       await interaction.reply({ content: 'You are not authorised to rename this ticket.', ephemeral: true });
@@ -262,10 +272,12 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
     const cfg = await getDashboardConfig(client, ticket.guildId);
     const roles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
     const allowed = isOwner(interaction.user.id) || Boolean(
-      (ticket.staffRoleId && roles?.has(ticket.staffRoleId)) ||
-      (cfg.staffRoleId && roles?.has(cfg.staffRoleId)) ||
-      (cfg.ticketManagerRoleId && roles?.has(cfg.ticketManagerRoleId)) ||
-      (ticket.type === 'spawner' && cfg.spawnerRoleId && roles?.has(cfg.spawnerRoleId))
+      (ticket.type === 'spawner' && cfg.spawnerRoleId && roles?.has(cfg.spawnerRoleId)) ||
+      (ticket.type !== 'spawner' && (
+        (ticket.staffRoleId && roles?.has(ticket.staffRoleId)) ||
+        (cfg.staffRoleId && roles?.has(cfg.staffRoleId)) ||
+        (cfg.ticketManagerRoleId && roles?.has(cfg.ticketManagerRoleId))
+      ))
     );
     if (!allowed) {
       await interaction.reply({ content: 'Only ticket staff can change ticket access.', ephemeral: true });
