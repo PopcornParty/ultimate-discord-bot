@@ -6,6 +6,13 @@ import path from 'path';
 
 dotenv.config();
 
+// This bot uses SQLite. Some hosting panels provide an empty or incompatible
+// DATABASE_URL by default, so fall back to a local SQLite file when needed.
+if (!process.env.DATABASE_URL?.startsWith('file:')) {
+  console.warn('DATABASE_URL is missing or is not a SQLite file URL; using file:./dev.db');
+  process.env.DATABASE_URL = 'file:./dev.db';
+}
+
 export class UltimateClient extends Client {
   public commands: Collection<string, any> = new Collection();
   public prisma: PrismaClient;
