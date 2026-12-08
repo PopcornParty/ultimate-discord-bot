@@ -92,7 +92,7 @@ model Ticket {
   guild         Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
   channelId     String   @unique
   userId        String
-  category      String
+  category      String?
   status        String   @default("open")
   claimedBy     String?
   priority      String   @default("normal")
@@ -113,7 +113,7 @@ model TicketMessage {
   id        String   @id @default(cuid())
   ticketId  String
   ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  authorId  String
+  userId    String
   content   String
   createdAt DateTime @default(now())
 }
@@ -126,6 +126,7 @@ model ApplicationForm {
   type        String
   description String?
   questions   String
+  enabled     Boolean @default(true)
   reviewerRoles String?
   acceptRoleId String?
   acceptMessage String?
@@ -142,9 +143,11 @@ model Application {
   userId      String
   answers     String
   status      String   @default("pending")
+  reviewerId  String?
   reviewedBy  String?
   reviewNotes String?
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
   reviewedAt  DateTime?
   type        String   @default("staff")
   moreInfo    String?
