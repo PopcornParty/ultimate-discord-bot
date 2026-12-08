@@ -30,6 +30,25 @@ function ticketControls(ticketId: string) {
   return [primary, secondary];
 }
 
+async function hasTicketStaffAccess(
+  interaction: ButtonInteraction | ModalSubmitInteraction,
+  ticket: { type: string; staffRoleId: string | null },
+  cfg: Awaited<ReturnType<typeof getDashboardConfig>>,
+): Promise<boolean> {
+  if (isOwner(interaction.user.id)) return true;
+  if (!interaction.guild) return false;
+  const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+  if (!member) return false;
+  if (ticket.type === 'spawner') {
+    return Boolean(cfg.spawnerRoleId && member.roles.cache.has(cfg.spawnerRoleId));
+  }
+  return Boolean(
+    (ticket.staffRoleId && member.roles.cache.has(ticket.staffRoleId)) ||
+    (cfg.staffRoleId && member.roles.cache.has(cfg.staffRoleId)) ||
+    (cfg.ticketManagerRoleId && member.roles.cache.has(cfg.ticketManagerRoleId))
+  );
+}
+
 function closedControls(ticketId: string) {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`ticket_reopen_${ticketId}`).setLabel('Reopen').setStyle(ButtonStyle.Success),
@@ -111,16 +130,7 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
   }
 
   const cfg = await getDashboardConfig(client, ticket.guildId);
-  const memberRoles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
-  const isSpawnerTicket = ticket.type === 'spawner';
-  const isStaff = isOwner(interaction.user.id) || Boolean(
-    (isSpawnerTicket && cfg.spawnerRoleId && memberRoles?.has(cfg.spawnerRoleId)) ||
-    (!isSpawnerTicket && (
-      (ticket.staffRoleId && memberRoles?.has(ticket.staffRoleId)) ||
-      (cfg.staffRoleId && memberRoles?.has(cfg.staffRoleId)) ||
-      (cfg.ticketManagerRoleId && memberRoles?.has(cfg.ticketManagerRoleId))
-    ))
-  );
+  const isStaff = await hasTicketStaffAccess(interaction, ticket, cfg);
 
   if (action === 'info') {
     const embed = new EmbedBuilder()
@@ -236,15 +246,7 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
     const ticketId = interaction.customId.slice('ticket_rename_'.length);
     const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
     const cfg = ticket ? await getDashboardConfig(client, ticket.guildId) : null;
-    const memberRoles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
-    const allowed = isOwner(interaction.user.id) || Boolean(cfg && ticket && (
-      (ticket.type === 'spawner' && cfg.spawnerRoleId && memberRoles?.has(cfg.spawnerRoleId)) ||
-      (ticket.type !== 'spawner' && (
-        (ticket.staffRoleId && memberRoles?.has(ticket.staffRoleId)) ||
-        (cfg.staffRoleId && memberRoles?.has(cfg.staffRoleId)) ||
-        (cfg.ticketManagerRoleId && memberRoles?.has(cfg.ticketManagerRoleId))
-      ))
-    ));
+    const allowed = Boolean(ticket && cfg && interaction.guildId === ticket.guildId && await hasTicketStaffAccess(interaction, ticket, cfg));
     if (!ticket || !allowed || !interaction.channel || !('setName' in interaction.channel)) {
       await interaction.reply({ content: 'You are not authorised to rename this ticket.', ephemeral: true });
       return;
@@ -270,15 +272,7 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
       return;
     }
     const cfg = await getDashboardConfig(client, ticket.guildId);
-    const roles = interaction.member && 'roles' in interaction.member ? (interaction.member.roles as any).cache : null;
-    const allowed = isOwner(interaction.user.id) || Boolean(
-      (ticket.type === 'spawner' && cfg.spawnerRoleId && roles?.has(cfg.spawnerRoleId)) ||
-      (ticket.type !== 'spawner' && (
-        (ticket.staffRoleId && roles?.has(ticket.staffRoleId)) ||
-        (cfg.staffRoleId && roles?.has(cfg.staffRoleId)) ||
-        (cfg.ticketManagerRoleId && roles?.has(cfg.ticketManagerRoleId))
-      ))
-    );
+    const allowed = interaction.guildId === ticket.guildId && await hasTicketStaffAccess(interaction, ticket, cfg);
     if (!allowed) {
       await interaction.reply({ content: 'Only ticket staff can change ticket access.', ephemeral: true });
       return;
