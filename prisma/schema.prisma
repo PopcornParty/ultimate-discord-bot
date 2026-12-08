@@ -165,11 +165,14 @@ model Case {
   id          String   @id @default(cuid())
   guildId     String
   guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  caseNumber  Int
   userId      String
   moderatorId String
   type        String
   reason      String?
   createdAt   DateTime @default(now())
+
+  @@unique([guildId, caseNumber])
 }
 
 model Level {
