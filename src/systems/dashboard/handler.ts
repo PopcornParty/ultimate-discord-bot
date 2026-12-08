@@ -81,6 +81,96 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     return;
   }
 
+  if (action.startsWith('form_')) {
+    const type = action.slice('form_'.length) as 'builder' | 'staff' | 'partner';
+    const form = cfg.appForms?.[type];
+    if (!form) {
+      await interaction.reply({ content: 'Application form not found.', ephemeral: true });
+      return;
+    }
+    const embed = new EmbedBuilder()
+      .setTitle(`Application Form: ${form.title}`)
+      .setDescription(`${form.description}\\n\\n**Status:** ${form.enabled ? 'Enabled' : 'Disabled'}\\n**Questions:** ${form.questions.length}\\n\\n${form.questions.map((q, i) => `**${i + 1}.** ${q.label} — ${q.style}, ${q.required ? 'required' : 'optional'}`).join('\\n') || 'No questions yet.'}`)
+      .setColor(0xff0000);
+    const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`dash_form_add_${type}`).setLabel('Add Question').setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId(`dash_form_edit_${type}`).setLabel('Edit Last Question').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`dash_form_remove_${type}`).setLabel('Remove Last').setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(`dash_form_toggle_${type}`).setLabel(form.enabled ? 'Disable' : 'Enable').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`dash_form_details_${type}`).setLabel('Edit Title / Description').setStyle(ButtonStyle.Secondary),
+    );
+    await interaction.reply({ embeds: [embed], components: [controls], ephemeral: true });
+    return;
+  }
+
+  if (action === 'forms') {
+    const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder().setCustomId('dash_form_type').setPlaceholder('Choose an application form').addOptions(
+        { label: 'Builder', value: 'builder' },
+        { label: 'Staff', value: 'staff' },
+        { label: 'Partner Manager', value: 'partner' },
+      ),
+    );
+    await interaction.reply({ content: 'Choose the form you want to manage:', components: [row], ephemeral: true });
+    return;
+  }
+
+  if (action === 'add_category') {
+    const modal = new ModalBuilder().setCustomId('dash_add_category_modal').setTitle('Add Ticket Category');
+    const name = new TextInputBuilder().setCustomId('name').setLabel('Category name').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80);
+    const description = new TextInputBuilder().setCustomId('description').setLabel('Description').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(300);
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(name), new ActionRowBuilder<TextInputBuilder>().addComponents(description));
+    await interaction.showModal(modal);
+    return;
+  }
+
+  if (action.startsWith('form_add_') || action.startsWith('form_edit_') || action.startsWith('form_details_')) {
+    const [, , type] = action.split('_');
+    const form = cfg.appForms?.[type];
+    if (!form) {
+      await interaction.reply({ content: 'Application form not found.', ephemeral: true });
+      return;
+    }
+    const editing = action.startsWith('form_edit_');
+    const details = action.startsWith('form_details_');
+    if (editing && !form.questions.length) {
+      await interaction.reply({ content: 'There is no question to edit yet. Add one first.', ephemeral: true });
+      return;
+    }
+    const modal = new ModalBuilder()
+      .setCustomId(`dash_form_modal_${details ? 'details' : editing ? 'edit' : 'add'}_${type}`)
+      .setTitle(details ? 'Edit Form Details' : editing ? 'Edit Last Question' : 'Add Question');
+    if (details) {
+      modal.addComponents(
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('title').setLabel('Form title').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(45).setValue(form.title.slice(0, 45))),
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('description').setLabel('Form description').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(300).setValue(form.description.slice(0, 300))),
+      );
+    } else {
+      const q = editing ? form.questions[form.questions.length - 1] : undefined;
+      modal.addComponents(
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('label').setLabel('Question').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(45).setValue(q?.label || '')),
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('style').setLabel('Answer style: short or paragraph').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(10).setValue(q?.style || 'short')),
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('required').setLabel('Required? Enter yes or no').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3).setValue(q ? (q.required ? 'yes' : 'no') : 'yes')),
+      );
+    }
+    await interaction.showModal(modal);
+    return;
+  }
+
+  if (action.startsWith('form_toggle_') || action.startsWith('form_remove_')) {
+    const type = action.split('_')[2] as 'builder' | 'staff' | 'partner';
+    const form = cfg.appForms?.[type];
+    if (!form) {
+      await interaction.reply({ content: 'Application form not found.', ephemeral: true });
+      return;
+    }
+    if (action.startsWith('form_toggle_')) form.enabled = !form.enabled;
+    else if (form.questions.length) form.questions.pop();
+    await saveDashboardConfig(client, interaction.guildId!, cfg);
+    await interaction.reply({ content: action.startsWith('form_toggle_') ? `${form.title} is now ${form.enabled ? 'enabled' : 'disabled'}.` : 'Last question removed.', ephemeral: true });
+    return;
+  }
+
   if (action === 'tickets' || action === 'categories') {
     const cats = cfg.ticketCategories || [];
     const embed = new EmbedBuilder()
@@ -136,7 +226,7 @@ export async function handleDashboardChannelSelect(interaction: any, client: Ult
 
 export async function handleDashboardModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
   if (!isOwner(interaction.user.id)) return deny(interaction);
-  if (interaction.customId === 'dash_add_category_modal') {
+  if (interaction.customId.startsWith('dash_form_modal_')) {\n    const [, , mode, type] = interaction.customId.split('_');\n    const cfg = await getDashboardConfig(client, interaction.guildId!);\n    const form = cfg.appForms?.[type];\n    if (!form) { await interaction.reply({ content: 'Application form not found.', ephemeral: true }); return; }\n    if (mode === 'details') {\n      form.title = interaction.fields.getTextInputValue('title').trim().slice(0, 45);\n      form.description = interaction.fields.getTextInputValue('description').trim().slice(0, 300);\n    } else {\n      const label = interaction.fields.getTextInputValue('label').trim();\n      const style = interaction.fields.getTextInputValue('style').trim().toLowerCase();\n      const required = interaction.fields.getTextInputValue('required').trim().toLowerCase();\n      if (!label || !['short', 'paragraph'].includes(style) || !['yes', 'no'].includes(required)) {\n        await interaction.reply({ content: 'Invalid values. Style must be short or paragraph, and required must be yes or no.', ephemeral: true });\n        return;\n      }\n      const question = { label, style: style as 'short' | 'paragraph', required: required === 'yes' };\n      if (mode === 'edit') form.questions[form.questions.length - 1] = question;\n      else {\n        if (form.questions.length >= 25) { await interaction.reply({ content: 'Discord application forms are limited to 25 questions.', ephemeral: true }); return; }\n        form.questions.push(question);\n      }\n    }\n    await saveDashboardConfig(client, interaction.guildId!, cfg);\n    await interaction.reply({ content: 'Application form saved. Open /dashboard → Applications → Forms to see the updated form.', ephemeral: true });\n    return;\n  }\n  if (interaction.customId === 'dash_add_category_modal') {
     const name = interaction.fields.getTextInputValue('name');
     const description = interaction.fields.getTextInputValue('description') || '';
     const cfg = await getDashboardConfig(client, interaction.guildId!);
