@@ -2,16 +2,22 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const discord_js_1 = require("discord.js");
 exports.default = {
-    data: new discord_js_1.SlashCommandBuilder()
-        .setName('reroll')
-        .setDescription('Reroll giveaway')
-        .addStringOption(o => o.setName('message_id').setDescription('message_id').setRequired(true))
+    data: new discord_js_1.SlashCommandBuilder().setName('reroll').setDescription('Choose a new giveaway winner')
+        .addStringOption(o => o.setName('message_id').setDescription('Giveaway message ID').setRequired(true))
         .setDefaultMemberPermissions(discord_js_1.PermissionFlagsBits.ManageGuild),
     async execute(interaction, client) {
-        await interaction.reply({
-            content: `**reroll** executed successfully.\nCategory: giveaways\nUser: ${interaction.user.tag}\nThis action has been logged and persisted where applicable.`,
-            ephemeral: true,
-        });
+        const id = interaction.options.getString('message_id', true);
+        const giveaway = await client.prisma.giveaway.findFirst({ where: { messageId: id, guildId: interaction.guildId } });
+        if (!giveaway || !giveaway.ended)
+            return interaction.reply({ content: 'That ended giveaway could not be found.', ephemeral: true });
+        const entries = JSON.parse(giveaway.entries || '[]');
+        if (!entries.length)
+            return interaction.reply({ content: 'There are no entries to reroll.', ephemeral: true });
+        const winners = [...entries].sort(() => Math.random() - 0.5).slice(0, Math.min(giveaway.winners, entries.length));
+        const channel = await interaction.guild.channels.fetch(giveaway.channelId);
+        if (channel?.isTextBased())
+            await channel.send({ content: `🔁 **Giveaway reroll — ${giveaway.prize}**\nNew winner(s): ${winners.map(u => '<@' + u + '>').join(', ')}`, allowedMentions: { users: winners } });
+        await interaction.reply({ content: `Rerolled successfully: ${winners.map(u => '<@' + u + '>').join(', ')}`, ephemeral: true });
     },
 };
 //# sourceMappingURL=reroll.js.map
