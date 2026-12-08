@@ -29,17 +29,22 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
+      - name: Create SQLite database schema
+        run: npx prisma db push
+        env:
+          DATABASE_URL: file:./dev.db
+
       - name: Compile TypeScript
         run: npm run build
 
-      - name: Commit compiled JavaScript
+      - name: Commit compiled files and initialized database
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist/
+          git add -f dist/ dev.db
           if git diff --cached --quiet; then
-            echo "Compiled output is already up to date."
+            echo "Compiled output and database are already up to date."
           else
-            git commit -m "Build compiled bot files"
+            git commit -m "Build bot and initialize SQLite database"
             git push
           fi
