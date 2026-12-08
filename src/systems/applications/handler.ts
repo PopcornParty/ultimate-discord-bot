@@ -183,6 +183,10 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
       await interaction.reply({ content: 'Application not found.', ephemeral: true });
       return;
     }
+    if (interaction.guildId !== app.guildId) {
+      await interaction.reply({ content: 'This application belongs to a different server.', ephemeral: true });
+      return;
+    }
     const cfg = await getDashboardConfig(client, app.guildId);
     if (!reviewerHasAccess(interaction, reviewerRoleFor(app.type, cfg))) {
       await interaction.reply({ content: 'You are not authorised to review this application.', ephemeral: true });
@@ -202,10 +206,14 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
     }
 
     const newStatus = action === 'approve' ? 'accepted' : 'rejected';
-    await client.prisma.application.update({
-      where: { id: appId },
+    const decision = await client.prisma.application.updateMany({
+      where: { id: appId, guildId: app.guildId, status: { in: ['pending', 'reviewing'] } },
       data: { status: newStatus, reviewedBy: interaction.user.id, reviewedAt: new Date() },
     });
+    if (!decision.count) {
+      await interaction.reply({ content: 'This application has already been decided.', ephemeral: true });
+      return;
+    }
     await interaction.update({ content: `Application ${newStatus} by <@${interaction.user.id}>.`, components: [], embeds: interaction.message.embeds });
     try {
       const user = await client.users.fetch(app.userId);
@@ -224,6 +232,10 @@ export async function handleApplicationModal(interaction: ModalSubmitInteraction
       await interaction.reply({ content: 'Application not found.', ephemeral: true });
       return;
     }
+    if (interaction.guildId !== app.guildId) {
+      await interaction.reply({ content: 'This application belongs to a different server.', ephemeral: true });
+      return;
+    }
     const cfg = await getDashboardConfig(client, app.guildId);
     const roleId = reviewerRoleFor(app.type, cfg);
     const authorised = isOwner(interaction.user.id) ||
@@ -232,10 +244,14 @@ export async function handleApplicationModal(interaction: ModalSubmitInteraction
       await interaction.reply({ content: 'You cannot update this application.', ephemeral: true });
       return;
     }
-    await client.prisma.application.update({
-      where: { id: appId },
+    const changed = await client.prisma.application.updateMany({
+      where: { id: appId, guildId: app.guildId, status: { in: ['pending', 'reviewing'] } },
       data: { moreInfo: note, status: 'reviewing', reviewedBy: interaction.user.id },
     });
+    if (!changed.count) {
+      await interaction.reply({ content: 'This application has already been decided.', ephemeral: true });
+      return;
+    }
     await interaction.reply({ content: 'More information requested and sent to the applicant.', ephemeral: true });
     try {
       const user = await client.users.fetch(app.userId);
