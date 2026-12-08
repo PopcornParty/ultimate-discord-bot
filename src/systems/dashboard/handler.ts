@@ -111,7 +111,12 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const reorder = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId(`dash_form_moveup_${type}`).setLabel('Move Last Question Up').setStyle(ButtonStyle.Secondary).setDisabled(form.questions.length < 2),
     );
-    await interaction.reply({ embeds: [embed], components: [controls, reorder], ephemeral: true });
+    const questionPicker = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder().setCustomId(`dash_form_question_${type}`).setPlaceholder('Select any question to edit, move or remove')
+        .setDisabled(form.questions.length === 0)
+        .addOptions(form.questions.slice(0, 25).map((q, i) => ({ label: `${i + 1}. ${q.label}`.slice(0, 100), value: String(i) }))),
+    );
+    await interaction.reply({ embeds: [embed], components: [controls, reorder, questionPicker], ephemeral: true });
     return;
   }
 
@@ -133,6 +138,44 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const description = new TextInputBuilder().setCustomId('description').setLabel('Description').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(300);
     modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(name), new ActionRowBuilder<TextInputBuilder>().addComponents(description));
     await interaction.showModal(modal);
+    return;
+  }
+
+  if (action.startsWith('form_q')) {
+    const match = action.match(/^form_q(edit|up|down|remove)_([a-z]+)_(\\d+)$/);
+    if (!match) {
+      await interaction.reply({ content: 'Invalid question action.', ephemeral: true });
+      return;
+    }
+    const [, operation, type, rawIndex] = match;
+    const index = Number(rawIndex);
+    const form = cfg.appForms?.[type];
+    if (!form || !Number.isInteger(index) || index < 0 || index >= form.questions.length) {
+      await interaction.reply({ content: 'That question no longer exists. Reopen the form builder.', ephemeral: true });
+      return;
+    }
+    if (operation === 'edit') {
+      const q = form.questions[index];
+      const modal = new ModalBuilder().setCustomId(`dash_form_modal_edit_${type}_${index}`).setTitle('Edit Question');
+      modal.addComponents(
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('label').setLabel('Question').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(45).setValue(q.label)),
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('style').setLabel('Answer style: short or paragraph').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(10).setValue(q.style)),
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('required').setLabel('Required? Enter yes or no').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3).setValue(q.required ? 'yes' : 'no')),
+      );
+      await interaction.showModal(modal);
+      return;
+    }
+    if (operation === 'remove') form.questions.splice(index, 1);
+    else {
+      const target = operation === 'up' ? index - 1 : index + 1;
+      if (target < 0 || target >= form.questions.length) {
+        await interaction.reply({ content: 'That question cannot move further.', ephemeral: true });
+        return;
+      }
+      [form.questions[index], form.questions[target]] = [form.questions[target], form.questions[index]];
+    }
+    await saveDashboardConfig(client, interaction.guildId!, cfg);
+    await interaction.reply({ content: operation === 'remove' ? 'Question removed.' : `Question moved ${operation === 'up' ? 'up' : 'down'}.`, ephemeral: true });
     return;
   }
 
@@ -213,6 +256,24 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
 export async function handleDashboardSelect(interaction: StringSelectMenuInteraction, client: UltimateClient) {
   if (!isOwner(interaction.user.id)) return deny(interaction);
   const value = interaction.values[0];
+  if (interaction.customId.startsWith('dash_form_question_')) {
+    const type = interaction.customId.slice('dash_form_question_'.length) as 'builder' | 'staff' | 'partner';
+    const cfg = await getDashboardConfig(client, interaction.guildId!);
+    const form = cfg.appForms?.[type];
+    const index = Number(value);
+    if (!form || !Number.isInteger(index) || index < 0 || index >= form.questions.length) {
+      await interaction.reply({ content: 'That question no longer exists. Reopen the form builder.', ephemeral: true });
+      return;
+    }
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`dash_form_qedit_${type}_${index}`).setLabel('Edit').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`dash_form_qup_${type}_${index}`).setLabel('Move Up').setStyle(ButtonStyle.Secondary).setDisabled(index === 0),
+      new ButtonBuilder().setCustomId(`dash_form_qdown_${type}_${index}`).setLabel('Move Down').setStyle(ButtonStyle.Secondary).setDisabled(index === form.questions.length - 1),
+      new ButtonBuilder().setCustomId(`dash_form_qremove_${type}_${index}`).setLabel('Remove').setStyle(ButtonStyle.Danger),
+    );
+    await interaction.reply({ content: `Selected question ${index + 1}: **${form.questions[index].label}**`, components: [row], ephemeral: true });
+    return;
+  }
   if (interaction.customId === 'dash_category_staff') {
     const cfg = await getDashboardConfig(client, interaction.guildId!);
     const category = cfg.ticketCategories?.find(c => c.id === value);
@@ -277,7 +338,7 @@ export async function handleDashboardChannelSelect(interaction: any, client: Ult
 export async function handleDashboardModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
   if (!isOwner(interaction.user.id)) return deny(interaction);
   if (interaction.customId.startsWith('dash_form_modal_')) {
-    const [, , , mode, type] = interaction.customId.split('_');
+    const [, , , mode, type, rawIndex] = interaction.customId.split('_');
     const cfg = await getDashboardConfig(client, interaction.guildId!);
     const form = cfg.appForms?.[type];
     if (!form) {
@@ -301,7 +362,12 @@ export async function handleDashboardModal(interaction: ModalSubmitInteraction, 
           await interaction.reply({ content: 'There is no question to edit.', ephemeral: true });
           return;
         }
-        form.questions[form.questions.length - 1] = question;
+        const index = rawIndex === undefined ? form.questions.length - 1 : Number(rawIndex);
+        if (!Number.isInteger(index) || index < 0 || index >= form.questions.length) {
+          await interaction.reply({ content: 'That question no longer exists. Reopen the form builder.', ephemeral: true });
+          return;
+        }
+        form.questions[index] = question;
       } else {
         if (form.questions.length >= 25) {
           await interaction.reply({ content: 'Discord application forms are limited to 25 questions.', ephemeral: true });
