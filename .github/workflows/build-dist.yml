@@ -35,13 +35,15 @@ jobs:
           DATABASE_URL: file:./dev.db
 
       - name: Compile TypeScript
-        run: npm run build
+        run: |
+          npm run build
+          npx tsc -p dashboard/tsconfig.json
 
       - name: Commit compiled files and initialized database
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist/ prisma/dev.db
+          git add -f dist/ dashboard/dist/ prisma/dev.db
           if git diff --cached --quiet; then
             echo "Compiled output and database are already up to date."
           else
