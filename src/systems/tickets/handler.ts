@@ -18,7 +18,7 @@ async function createTicket(interaction: ButtonInteraction | StringSelectMenuInt
 }
 
 export async function handleTicketSelect(interaction: StringSelectMenuInteraction, client: UltimateClient) { return createTicket(interaction, client, interaction.values[0]); }
-export async function handleTicketOpenButton(interaction: ButtonInteraction, client: UltimateClient) { const category = decodeURIComponent(interaction.customId.slice('ticket_open_'.length)); return createTicket(interaction, client, category); }
+export async function handleTicketOpenButton(interaction: ButtonInteraction, client: UltimateClient) { const [, , panelId, rawIndex] = interaction.customId.split('_'); const panel = await client.prisma.ticketPanel.findUnique({ where: { id: panelId } }); if (!panel || panel.guildId !== interaction.guildId) return interaction.reply({ content: 'This ticket panel is no longer available.', ephemeral: true }); const categories: string[] = JSON.parse(panel.categories || '[]'); const category = categories[Number(rawIndex)]; if (!category) return interaction.reply({ content: 'This ticket type is unavailable.', ephemeral: true }); return createTicket(interaction, client, category); }
 export async function handleTicketButton(interaction: ButtonInteraction, client: UltimateClient) {
   const [, action, ticketId] = interaction.customId.split('_'); const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
   if (!ticket || ticket.guildId !== interaction.guildId) return interaction.reply({ content: 'Ticket not found.', ephemeral: true });
