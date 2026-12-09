@@ -20,9 +20,29 @@ async function createTicket(interaction: ButtonInteraction | StringSelectMenuInt
 export async function handleTicketSelect(interaction: StringSelectMenuInteraction, client: UltimateClient) { return createTicket(interaction, client, interaction.values[0]); }
 export async function handleTicketOpenButton(interaction: ButtonInteraction, client: UltimateClient) { const [, , panelId, rawIndex] = interaction.customId.split('_'); const panel = await client.prisma.ticketPanel.findUnique({ where: { id: panelId } }); if (!panel || panel.guildId !== interaction.guildId) return interaction.reply({ content: 'This ticket panel is no longer available.', ephemeral: true }); const categories: string[] = JSON.parse(panel.categories || '[]'); const category = categories[Number(rawIndex)]; if (!category) return interaction.reply({ content: 'This ticket type is unavailable.', ephemeral: true }); return createTicket(interaction, client, category); }
 export async function handleTicketButton(interaction: ButtonInteraction, client: UltimateClient) {
-  const [, action, ticketId] = interaction.customId.split('_'); const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
-  if (!ticket || ticket.guildId !== interaction.guildId) return interaction.reply({ content: 'Ticket not found.', ephemeral: true });
-  if (action === 'claim') { if (ticket.claimedBy) return interaction.reply({ content: 'This ticket is already claimed.', ephemeral: true }); await client.prisma.ticket.update({ where: { id: ticketId }, data: { claimedBy: interaction.user.id, status: 'claimed' } }); return interaction.reply({ content: `Ticket claimed by ${interaction.user}.` }); }
-  if (action === 'close') { await client.prisma.ticket.update({ where: { id: ticketId }, data: { status: 'closed', closedAt: new Date() } }); await interaction.reply({ content: 'Ticket closed. This channel will be deleted in 10 seconds.', ephemeral: true }); setTimeout(() => interaction.channel?.delete().catch(() => {}), 10000); }
+  const [, action, ticketId] = interaction.customId.split('_');
+  const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
+  if (!ticket || ticket.guildId !== interaction.guildId || ticket.channelId !== interaction.channelId) return interaction.reply({ content: 'Ticket not found.', ephemeral: true });
+  const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: ticket.guildId } });
+  const member = await interaction.guild!.members.fetch(interaction.user.id);
+  let hierarchy: Array<{ roleId: string }> = [];
+  try { hierarchy = JSON.parse(settings?.staffHierarchy || '[]'); } catch {}
+  const staffRoleIds = new Set([settings?.staffRoleId, settings?.highStaffRoleId, ...hierarchy.map(r => r.roleId)].filter(Boolean) as string[]);
+  const isStaff = member.roles.cache.some(role => staffRoleIds.has(role.id));
+  if (action === 'claim') {
+    if (!isStaff) return interaction.reply({ content: 'Only configured staff can claim tickets.', ephemeral: true });
+    const claimed = await client.prisma.ticket.updateMany({ where: { id: ticketId, claimedBy: null, status: 'open' }, data: { claimedBy: interaction.user.id, status: 'claimed' } });
+    if (!claimed.count) return interaction.reply({ content: 'This ticket is already claimed or closed.', ephemeral: true });
+    return interaction.reply({ content: `Ticket claimed by ${interaction.user}.` });
+  }
+  if (action === 'close') {
+    if (interaction.user.id !== ticket.userId && !isStaff) return interaction.reply({ content: 'Only the ticket opener or staff can close this ticket.', ephemeral: true });
+    const closed = await client.prisma.ticket.updateMany({ where: { id: ticketId, status: { in: ['open', 'claimed'] } }, data: { status: 'closed', closedAt: new Date() } });
+    if (!closed.count) return interaction.reply({ content: 'This ticket is already closed.', ephemeral: true });
+    await interaction.reply({ content: 'Ticket closed. This channel will be deleted in 10 seconds.', ephemeral: true });
+    setTimeout(() => interaction.channel?.delete().catch(() => {}), 10000);
+    return;
+  }
+  return interaction.reply({ content: 'Unknown ticket action.', ephemeral: true });
 }
 export async function handleTicketModal(_interaction: ModalSubmitInteraction, _client: UltimateClient) {}
