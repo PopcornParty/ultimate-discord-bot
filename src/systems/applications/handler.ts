@@ -22,10 +22,11 @@ export async function handleApplicationModal(interaction: ModalSubmitInteraction
   const questions = JSON.parse(form.questions || '[]');
   const answers: Record<string, string> = {};
   questions.forEach((q: any, i: number) => { answers[q.label || `Question ${i+1}`] = interaction.fields.getTextInputValue(`q${i}`) || '(not answered)'; });
+  if (!form.reviewChannelId) return interaction.reply({ content: 'This application has no review channel configured. Please contact a server administrator.', ephemeral: true });
+  const channel = await interaction.guild!.channels.fetch(form.reviewChannelId).catch(() => null);
+  if (!channel?.isTextBased() || !('send' in channel)) return interaction.reply({ content: 'The configured application review channel is unavailable. Please contact a server administrator.', ephemeral: true });
   const application = await client.prisma.application.create({ data: { guildId: interaction.guildId!, formId, userId: interaction.user.id, answers: JSON.stringify(answers), status: 'pending' } });
-  if (form.reviewChannelId) {
-    const channel = await interaction.guild!.channels.fetch(form.reviewChannelId).catch(() => null);
-    if (channel?.isTextBased() && 'send' in channel) {
+  {
       const embed = new EmbedBuilder().setTitle(`Application: ${form.name}`).setDescription(`Applicant: <@${interaction.user.id}> (\`${interaction.user.id}\`)\nApplication ID: \`${application.id}\`\n\n${Object.entries(answers).map(([q,a]) => `**${q}**\n${a}`).join('\n\n')}`).setColor(0xe53935).setTimestamp();
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`app_review_accept_${application.id}`).setLabel('Accept').setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(`app_review_deny_${application.id}`).setLabel('Deny').setStyle(ButtonStyle.Danger));
       await channel.send({ embeds: [embed], components: [row] });
