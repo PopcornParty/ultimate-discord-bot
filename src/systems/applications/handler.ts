@@ -41,17 +41,33 @@ export async function handleApplicationReview(interaction: ButtonInteraction, cl
   if (!settings?.highStaffRoleId || !reviewer.roles.cache.has(settings.highStaffRoleId)) return interaction.reply({ content: 'Only configured High Staff can review applications.', ephemeral: true });
   const app = await client.prisma.application.findUnique({ where: { id: applicationId }, include: { form: true } });
   if (!app || app.guildId !== interaction.guildId || app.status !== 'pending') return interaction.reply({ content: 'This application has already been reviewed or no longer exists.', ephemeral: true });
+  if (decision !== 'accept' && decision !== 'deny') return interaction.reply({ content: 'Invalid review action.', ephemeral: true });
+  let roleId: string | null = null;
   if (decision === 'accept') {
-    let hierarchy: Array<{name:string;roleId:string}> = [];
+    let hierarchy: Array<{name:string;roleId:string;position:number}> = [];
     try { hierarchy = JSON.parse(settings.staffHierarchy || '[]'); } catch {}
-    const lowest = hierarchy.sort((a,b) => (a as any).position - (b as any).position)[0];
-    const roleId = lowest?.roleId || settings.staffRoleId;
+    hierarchy = hierarchy.filter(r => r.roleId).sort((a,b) => a.position - b.position);
+    roleId = hierarchy[0]?.roleId || settings.staffRoleId;
     if (!roleId) return interaction.reply({ content: 'No lowest staff rank is configured. Set up the staff hierarchy first.', ephemeral: true });
+    const role = await interaction.guild!.roles.fetch(roleId).catch(() => null);
+    const botMember = await interaction.guild!.members.fetchMe();
+    if (!role || !botMember.permissions.has('ManageRoles') || role.position >= botMember.roles.highest.position) return interaction.reply({ content: 'The bot cannot assign the configured starting role. Check Manage Roles and move the bot role above the staff role.', ephemeral: true });
     const member = await interaction.guild!.members.fetch(app.userId).catch(() => null);
     if (!member) return interaction.reply({ content: 'The applicant is no longer in this server. No role was assigned.', ephemeral: true });
-    await member.roles.add(roleId, `Application accepted by ${interaction.user.tag}`);
   }
-  await client.prisma.application.update({ where: { id: app.id }, data: { status: decision === 'accept' ? 'accepted' : 'denied', reviewerId: interaction.user.id } });
+  const nextStatus = decision === 'accept' ? 'accepted' : 'denied';
+  const claimed = await client.prisma.application.updateMany({ where: { id: app.id, status: 'pending' }, data: { status: nextStatus, reviewerId: interaction.user.id } });
+  if (claimed.count !== 1) return interaction.reply({ content: 'Another reviewer has already processed this application.', ephemeral: true });
+  if (decision === 'accept' && roleId) {
+    try {
+      const member = await interaction.guild!.members.fetch(app.userId);
+      await member.roles.add(roleId, `Application accepted by ${interaction.user.tag}`);
+    } catch (error) {
+      await client.prisma.application.update({ where: { id: app.id }, data: { status: 'pending', reviewerId: null } });
+      console.error('Failed to assign staff role after application acceptance:', error);
+      return interaction.reply({ content: 'Could not assign the staff role, so the application was returned to pending. Check bot role permissions.', ephemeral: true });
+    }
+  }
   await interaction.update({ content: `Reviewed by <@${interaction.user.id}> — **${decision === 'accept' ? 'ACCEPTED' : 'DENIED'}**`, embeds: interaction.message.embeds, components: [] });
   const applicant = await client.users.fetch(app.userId).catch(() => null);
   if (applicant) await applicant.send(`Your ${app.form.name} application in **${interaction.guild!.name}** was ${decision === 'accept' ? 'accepted' : 'not accepted'}.`).catch(() => {});
