@@ -113,7 +113,7 @@ app.get('/dashboard/:guildId/applications', ensureGuildAccess, async (req: any, 
   const { guildId } = req.params;
   const forms = await prisma.applicationForm.findMany({ where: { guildId } });
   const apps = await prisma.application.findMany({ where: { guildId }, take: 50, orderBy: { createdAt: 'desc' } });
-  res.render('applications', { user: req.user, guildId, forms, apps });
+  res.render('applications', { user: req.user, guildId, forms, apps, saved: req.query.saved === '1' });
 });
 
 
