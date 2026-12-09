@@ -13,11 +13,11 @@ export default {
   if(ranks.length<2) return interaction.reply({content:'Configure at least two staff ranks in the dashboard first.',ephemeral:true});
   const currentIndex=ranks.findIndex(r=>target.roles.cache.has(r.roleId));
   if(currentIndex<0) return interaction.reply({content:'That member does not have a configured staff rank.',ephemeral:true});
-  const nextIndex=currentIndex - 1;
-  if(nextIndex<0 || nextIndex>=ranks.length) return interaction.reply({content:'That member is already at the highest configured rank.',ephemeral:true});
+  const nextIndex=currentIndex + 1;
+  if(nextIndex>=ranks.length) return interaction.reply({content:'That member is already at the highest configured rank.',ephemeral:true});
   const current=ranks[currentIndex], next=ranks[nextIndex];
-  await target.roles.remove(current.roleId,'Staff hierarchy promotion');
   await target.roles.add(next.roleId,'Staff hierarchy promotion');
+  await target.roles.remove(current.roleId,'Staff hierarchy promotion');
   await staffLog(interaction,cfg.staffLogChannelId,`⬆️ <@${interaction.user.id}> promoted <@${target.id}>: **${current.name}** → **${next.name}**.`);
   await interaction.reply({content:`Promoted <@${target.id}>: **${current.name}** → **${next.name}**.`,ephemeral:true});
  }
