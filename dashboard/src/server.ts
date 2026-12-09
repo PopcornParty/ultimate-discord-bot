@@ -150,15 +150,23 @@ app.post('/dashboard/:guildId/tickets', ensureGuildAccess, async (req: any, res)
   }
 });
 app.post('/dashboard/:guildId/applications', ensureGuildAccess, async (req: any, res) => {
-  const { guildId } = req.params; const name=String(req.body.name||'').trim().slice(0,45);
-  const channelId=String(req.body.channelId||'').trim(), reviewChannelId=String(req.body.reviewChannelId||'').trim();
-  const questions=String(req.body.questions||'').split('\n').map((v:string)=>v.trim()).filter(Boolean).slice(0,5).map((label:string)=>({label,style:label.length>35?'PARAGRAPH':'SHORT',required:true}));
-  if(!name || !/^\d{17,20}$/.test(channelId) || !/^\d{17,20}$/.test(reviewChannelId) || !questions.length) return res.status(400).send('Enter a form name, application channel, review channel and 1–5 questions.');
+  const { guildId } = req.params;
+  const name = String(req.body.name || '').trim().slice(0, 45);
+  const channelId = String(req.body.channelId || '').trim();
+  const reviewChannelId = String(req.body.reviewChannelId || '').trim();
+  const questions = String(req.body.questions || '').split('\n').map((v: string) => v.trim()).filter(Boolean).slice(0, 5).map((label: string) => ({ label: label.slice(0, 45), style: label.length > 35 ? 'PARAGRAPH' : 'SHORT', required: true }));
+  const description = String(req.body.description || '').slice(0, 1000);
+  if (!name || !/^\d{17,20}$/.test(channelId) || !/^\d{17,20}$/.test(reviewChannelId) || !questions.length) return res.status(400).send('Enter a form name, application channel, review channel and 1–5 questions.');
+  let form: any = null;
   try {
-    const form=await prisma.applicationForm.create({data:{guildId,name,type:'staff',description:String(req.body.description||'').slice(0,1000),questions:JSON.stringify(questions),reviewChannelId}});
-    const posted:any=await discordBotRequest(`/channels/${channelId}/messages`,'POST',{embeds:[{title:name,description:String(req.body.description||'Press the button to apply.').slice(0,4000),color:15023645}],components:[{type:1,components:[{type:2,style:1,label:'Apply now',custom_id:`app_apply_${form.id}`}]}]});
+    form = await prisma.applicationForm.create({ data: { guildId, name, type: 'staff', description, questions: JSON.stringify(questions), reviewChannelId } });
+    await discordBotRequest(`/channels/${channelId}/messages`, 'POST', { embeds: [{ title: name, description: description || 'Press the button to apply.', color: 15023645 }], components: [{ type: 1, components: [{ type: 2, style: 1, label: 'Apply now', custom_id: `app_apply_${form.id}` }] }] });
     return res.redirect(`/dashboard/${guildId}/applications?saved=1`);
-  } catch(error:any) { console.error(error); return res.status(502).send(`Could not publish form: ${error.message}`); }
+  } catch (error: any) {
+    if (form) await prisma.applicationForm.delete({ where: { id: form.id } }).catch(() => {});
+    console.error(error);
+    return res.status(502).send(`Could not publish form: ${error.message}`);
+  }
 });
 
 app.get('/dashboard/:guildId/roles', ensureGuildAccess, async (req: any, res) => {
