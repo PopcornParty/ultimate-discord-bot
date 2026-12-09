@@ -106,7 +106,7 @@ app.get('/dashboard/:guildId/tickets', ensureGuildAccess, async (req: any, res) 
   const { guildId } = req.params;
   const panels = await prisma.ticketPanel.findMany({ where: { guildId } });
   const tickets = await prisma.ticket.findMany({ where: { guildId }, take: 50, orderBy: { createdAt: 'desc' } });
-  res.render('tickets', { user: req.user, guildId, panels, tickets });
+  res.render('tickets', { user: req.user, guildId, panels, tickets, saved: req.query.saved === '1' });
 });
 
 app.get('/dashboard/:guildId/applications', ensureGuildAccess, async (req: any, res) => {
