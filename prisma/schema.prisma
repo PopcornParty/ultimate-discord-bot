@@ -84,6 +84,7 @@ model GuildSettings {
   staffCheckIntervalHours Int @default(24)
   staffCheckResponseMinutes Int @default(60)
   staffChecksEnabled Boolean @default(false)
+  staffHierarchy String @default("[]")
 }
 
 model TicketPanel {
@@ -131,6 +132,7 @@ model ApplicationForm {
   type        String
   description String?
   questions   String
+  reviewChannelId String?
   enabled     Boolean @default(true)
   applications Application[]
 }
