@@ -116,6 +116,39 @@ app.get('/dashboard/:guildId/applications', ensureGuildAccess, async (req: any, 
   res.render('applications', { user: req.user, guildId, forms, apps });
 });
 
+
+async function discordBotRequest(route: string, method: string, body: any) {
+  if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN is not configured on the dashboard host.');
+  const response = await fetch(`https://discord.com/api/v10${route}`, { method, headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error(`Discord API ${response.status}: ${await response.text()}`);
+  return response.json();
+}
+app.post('/dashboard/:guildId/tickets', ensureGuildAccess, async (req: any, res) => {
+  const { guildId } = req.params; const name = String(req.body.name || '').trim().slice(0,80);
+  const channelId = String(req.body.channelId || '').trim();
+  const categories = String(req.body.categories || '').split('\n').map((v:string)=>v.trim()).filter(Boolean).slice(0,5);
+  if (!name || !/^\d{17,20}$/.test(channelId) || !categories.length) return res.status(400).send('Enter a panel name, valid channel ID and 1–5 ticket types.');
+  try {
+    const panel = await prisma.ticketPanel.create({ data: { guildId, name, channelId, categories: JSON.stringify(categories), description: String(req.body.description||'').slice(0,1000) } });
+    const rows = [];
+    for(let i=0;i<categories.length;i+=5) rows.push({ type:1, components:categories.slice(i,i+5).map((label:string)=>({type:2,style:1,label:label.slice(0,80),custom_id:`ticket_open_${encodeURIComponent(label)}`})) });
+    const posted:any = await discordBotRequest(`/channels/${channelId}/messages`,'POST',{embeds:[{title:name,description:String(req.body.description||'Choose a ticket type below.').slice(0,4000),color:15023645}],components:rows});
+    await prisma.ticketPanel.update({where:{id:panel.id},data:{messageId:posted.id}});
+    return res.redirect(`/dashboard/${guildId}/tickets?saved=1`);
+  } catch(error:any) { console.error(error); return res.status(502).send(`Could not publish panel: ${error.message}`); }
+});
+app.post('/dashboard/:guildId/applications', ensureGuildAccess, async (req: any, res) => {
+  const { guildId } = req.params; const name=String(req.body.name||'').trim().slice(0,45);
+  const channelId=String(req.body.channelId||'').trim(), reviewChannelId=String(req.body.reviewChannelId||'').trim();
+  const questions=String(req.body.questions||'').split('\n').map((v:string)=>v.trim()).filter(Boolean).slice(0,5).map((label:string)=>({label,style:label.length>35?'PARAGRAPH':'SHORT',required:true}));
+  if(!name || !/^\d{17,20}$/.test(channelId) || !/^\d{17,20}$/.test(reviewChannelId) || !questions.length) return res.status(400).send('Enter a form name, application channel, review channel and 1–5 questions.');
+  try {
+    const form=await prisma.applicationForm.create({data:{guildId,name,type:'staff',description:String(req.body.description||'').slice(0,1000),questions:JSON.stringify(questions),reviewChannelId}});
+    const posted:any=await discordBotRequest(`/channels/${channelId}/messages`,'POST',{embeds:[{title:name,description:String(req.body.description||'Press the button to apply.').slice(0,4000),color:15023645}],components:[{type:1,components:[{type:2,style:1,label:'Apply now',custom_id:`app_apply_${form.id}`}]}]});
+    return res.redirect(`/dashboard/${guildId}/applications?saved=1`);
+  } catch(error:any) { console.error(error); return res.status(502).send(`Could not publish form: ${error.message}`); }
+});
+
 app.get('/dashboard/:guildId/roles', ensureGuildAccess, async (req: any, res) => {
   const { guildId } = req.params;
   const guild = await prisma.guild.findUnique({ where: { id: guildId } });
