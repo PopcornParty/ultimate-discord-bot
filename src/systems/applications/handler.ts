@@ -26,12 +26,9 @@ export async function handleApplicationModal(interaction: ModalSubmitInteraction
   const channel = await interaction.guild!.channels.fetch(form.reviewChannelId).catch(() => null);
   if (!channel?.isTextBased() || !('send' in channel)) return interaction.reply({ content: 'The configured application review channel is unavailable. Please contact a server administrator.', ephemeral: true });
   const application = await client.prisma.application.create({ data: { guildId: interaction.guildId!, formId, userId: interaction.user.id, answers: JSON.stringify(answers), status: 'pending' } });
-  {
-      const embed = new EmbedBuilder().setTitle(`Application: ${form.name}`).setDescription(`Applicant: <@${interaction.user.id}> (\`${interaction.user.id}\`)\nApplication ID: \`${application.id}\`\n\n${Object.entries(answers).map(([q,a]) => `**${q}**\n${a}`).join('\n\n')}`).setColor(0xe53935).setTimestamp();
-      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`app_review_accept_${application.id}`).setLabel('Accept').setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(`app_review_deny_${application.id}`).setLabel('Deny').setStyle(ButtonStyle.Danger));
-      await channel.send({ embeds: [embed], components: [row] });
-    }
-  }
+  const embed = new EmbedBuilder().setTitle(`Application: ${form.name}`).setDescription(`Applicant: <@${interaction.user.id}> (\`${interaction.user.id}\`)\nApplication ID: \`${application.id}\`\n\n${Object.entries(answers).map(([q,a]) => `**${q}**\n${a}`).join('\n\n')}`).setColor(0xe53935).setTimestamp();
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`app_review_accept_${application.id}`).setLabel('Accept').setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(`app_review_deny_${application.id}`).setLabel('Deny').setStyle(ButtonStyle.Danger));
+  await channel.send({ embeds: [embed], components: [row] });
   await interaction.reply({ content: 'Your application has been submitted and sent to the review team.', ephemeral: true });
 }
 
