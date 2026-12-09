@@ -286,6 +286,7 @@ app.post('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) =
     update: {
       welcomeMessage: String(body.welcomeMessage || '').slice(0, 2000),
       welcomeEmbed,
+      staffHierarchy: JSON.stringify(String(body.staffHierarchy || '').split('\n').map((line: string, position: number) => { const [name, roleId] = line.split('|').map(v => v.trim()); return { name, roleId, position }; }).filter((rank: any) => rank.name && /^\\d{17,20}$/.test(rank.roleId)).slice(0,20)),
       highStaffRoleId: String(body.highStaffRoleId || '').trim() || null,
       staffRoleId: String(body.staffRoleId || '').trim() || null,
       promotionRoleId: String(body.promotionRoleId || '').trim() || null,
