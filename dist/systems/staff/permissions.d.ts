@@ -35,5 +35,6 @@ export declare function getStaffConfig(interaction: ChatInputCommandInteraction,
     staffCheckIntervalHours: number;
     staffCheckResponseMinutes: number;
     staffChecksEnabled: boolean;
+    staffHierarchy: string;
 } | null>;
 export declare function staffLog(interaction: ChatInputCommandInteraction, channelId: string | null, text: string): Promise<void>;

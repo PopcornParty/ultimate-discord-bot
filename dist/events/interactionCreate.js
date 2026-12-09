@@ -86,6 +86,16 @@ async function handleButton(interaction, client) {
         await client.prisma.staffCheck.update({ where: { id: check.id }, data: { completed: JSON.stringify(completed) } });
         return interaction.reply({ content: 'Acknowledged — thanks for checking in.', ephemeral: true });
     }
+    if (customId.startsWith('ticket_open_')) {
+        const { handleTicketOpenButton } = await Promise.resolve().then(() => __importStar(require('../systems/tickets/handler')));
+        await handleTicketOpenButton(interaction, client);
+        return;
+    }
+    if (customId.startsWith('app_review_')) {
+        const { handleApplicationReview } = await Promise.resolve().then(() => __importStar(require('../systems/applications/handler')));
+        await handleApplicationReview(interaction, client);
+        return;
+    }
     if (customId.startsWith('ticket_')) {
         const { handleTicketButton } = await Promise.resolve().then(() => __importStar(require('../systems/tickets/handler')));
         await handleTicketButton(interaction, client);
