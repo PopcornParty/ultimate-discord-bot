@@ -9,7 +9,7 @@ export async function handleApplicationButton(interaction: ButtonInteraction, cl
   if (!questions.length || questions.length > 5) return interaction.reply({ content: 'This form is not configured correctly. Ask an administrator to check it.', ephemeral: true });
   const modal = new ModalBuilder().setCustomId(`app_modal_${formId}`).setTitle(form.name.slice(0,45));
   questions.forEach((q: any, i: number) => {
-    const input = new TextInputBuilder().setCustomId(`q${i}`).setLabel(String(q.label || `Question ${i+1}`).slice(0,45)).setStyle(q.style === 'SHORT' ? TextInputStyle.Short : TextInputStyle.Paragraph).setRequired(q.required !== false).setMaxLength(1000);
+    const input = new TextInputBuilder().setCustomId(`q${i}`).setLabel(String(q.label || `Question ${i+1}`).slice(0,45)).setStyle(q.style === 'SHORT' ? TextInputStyle.Short : TextInputStyle.Paragraph).setRequired(q.required !== false).setMaxLength(600);
     modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
   });
   await interaction.showModal(modal);
