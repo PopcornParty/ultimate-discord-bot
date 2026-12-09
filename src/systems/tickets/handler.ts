@@ -7,7 +7,9 @@ async function createTicket(interaction: ButtonInteraction | StringSelectMenuInt
   if (openTickets >= (settings?.maxTicketsPerUser || 3)) return interaction.reply({ content: `You already have ${openTickets} open tickets. Close one before opening another.`, ephemeral: true });
   const guild = interaction.guild!; const guildRecord = await client.prisma.guild.findUnique({ where: { id: guildId } });
   let parentId: string | null = null; if (guildRecord?.ticketCategoryId) { const cat = await guild.channels.fetch(guildRecord.ticketCategoryId).catch(() => null); if (cat?.type === ChannelType.GuildCategory) parentId = cat.id; }
-  const staffIds = [...new Set([settings?.staffRoleId, settings?.highStaffRoleId].filter(Boolean) as string[])];
+  let hierarchy: Array<{ roleId: string }> = [];
+  try { hierarchy = JSON.parse(settings?.staffHierarchy || '[]'); } catch {}
+  const staffIds = [...new Set([settings?.staffRoleId, settings?.highStaffRoleId, ...hierarchy.map(rank => rank.roleId)].filter(Boolean) as string[])];
   const overwrites: any[] = [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: userId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }, { id: client.user!.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageChannels] }, ...staffIds.map(id => ({ id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }))];
   const channel = await guild.channels.create({ name: `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12)}-${Date.now().toString().slice(-4)}`, type: ChannelType.GuildText, parent: parentId, permissionOverwrites: overwrites });
   const ticket = await client.prisma.ticket.create({ data: { guildId, channelId: channel.id, userId, category, status: 'open' } });
