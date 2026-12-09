@@ -131,7 +131,7 @@ app.post('/dashboard/:guildId/tickets', ensureGuildAccess, async (req: any, res)
   try {
     const panel = await prisma.ticketPanel.create({ data: { guildId, name, channelId, categories: JSON.stringify(categories), description: String(req.body.description||'').slice(0,1000) } });
     const rows = [];
-    for(let i=0;i<categories.length;i+=5) rows.push({ type:1, components:categories.slice(i,i+5).map((label:string)=>({type:2,style:1,label:label.slice(0,80),custom_id:`ticket_open_${panel.id}_${i + categories.indexOf(label)}`})) });
+    for(let i=0;i<categories.length;i+=5) rows.push({ type:1, components:categories.slice(i,i+5).map((label:string,j:number)=>({type:2,style:1,label:label.slice(0,80),custom_id:`ticket_open_${panel.id}_${i+j}`})) });
     const posted:any = await discordBotRequest(`/channels/${channelId}/messages`,'POST',{embeds:[{title:name,description:String(req.body.description||'Choose a ticket type below.').slice(0,4000),color:15023645}],components:rows});
     await prisma.ticketPanel.update({where:{id:panel.id},data:{messageId:posted.id}});
     return res.redirect(`/dashboard/${guildId}/tickets?saved=1`);
