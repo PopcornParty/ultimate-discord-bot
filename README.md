@@ -60,3 +60,20 @@ Required environment variables are listed in `.env.example`. `DASHBOARD_SECRET` 
 - Guild-specific bot avatar from a URL is stored and previewed only. Discord does not reliably apply it. The global bot avatar is never changed.
 - Full TypeScript compilation and automated test suite have not been verified in the environment where this was prepared.
 - Live Discord testing requires a real bot token and the bot to be invited to servers.
+
+## Bot-Hosting.net (Bun runtime)
+
+If the hosting console reports `Error 127`, the configured startup executable may not exist in the container. This repository now includes Bun-specific scripts so the panel can run the bot without calling `npm` or `node` directly.
+
+Configure the service with:
+
+- **Install command:** `bun install`
+- **Build command:** `bun run build:bun`
+- **Prisma client generation:** `bun run db:generate:bun`
+- **Startup command:** `bun run start:bun`
+
+Run the Prisma generation step after installing dependencies and before building. Keep `DATABASE_URL=file:./dev.db` for this SQLite setup. The bot falls back to `file:./dev.db` if the host injects a non-SQLite URL; make sure the host's persistent storage includes the database file so data survives restarts.
+
+Only run `bun run db:push:bun` when a schema change requires it. Back up the existing SQLite database first; never delete or reset the production database to fix a startup problem.
+
+Required environment variables are listed in `.env.example`. Set `DISCORD_TOKEN`, `CLIENT_ID`, and a valid `DATABASE_URL` in the hosting panel. Enable the privileged **Server Members Intent** and **Message Content Intent** in the Discord Developer Portal if the features that use them are enabled.
