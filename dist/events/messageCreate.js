@@ -38,9 +38,12 @@ exports.default = {
             },
         });
         if (newLevel > level.level) {
-            const channel = message.channel;
-            if ('send' in channel) {
-                await channel.send(`\u{1F389} ${message.author} leveled up to level **${newLevel}**!`);
+            const levelsChannel = message.guild.channels.cache.find(channel => channel.name === 'levels' && channel.isTextBased() && 'send' in channel);
+            if (levelsChannel && levelsChannel.isTextBased() && 'send' in levelsChannel) {
+                await levelsChannel.send(`🎉 ${message.author} leveled up to level **${newLevel}**!`);
+            }
+            else {
+                console.warn(`No accessible #levels channel found in ${message.guild.name}; level-up announcement was skipped.`);
             }
         }
     },
