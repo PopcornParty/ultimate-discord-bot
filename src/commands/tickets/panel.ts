@@ -1,50 +1,41 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder } from 'discord.js';
 import { UltimateClient } from '../../client';
+import { isOwner } from '../../constants';
+import { getDashboardConfig } from '../../systems/dashboard/config';
 
 export default {
   data: new SlashCommandBuilder()
     .setName('ticketpanel')
-    .setDescription('Create a ticket panel')
-    .addChannelOption(option => option.setName('channel').setDescription('Channel to send the panel').setRequired(true))
-    .addStringOption(option => option.setName('name').setDescription('Panel name').setRequired(true))
-    .addStringOption(option => option.setName('categories').setDescription('Comma separated categories (e.g. Support,Report,Partnership)').setRequired(true))
+    .setDescription('Post a ticket panel (owner only)')
+    .addChannelOption(o => o.setName('channel').setDescription('Channel').setRequired(true))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
+    if (!isOwner(interaction.user.id)) {
+      await interaction.reply({ content: 'Only the bot owner can post ticket panels.', ephemeral: true });
+      return;
+    }
     const channel = interaction.options.getChannel('channel', true);
-    const name = interaction.options.getString('name', true);
-    const categoriesStr = interaction.options.getString('categories', true);
-    const categories = categoriesStr.split(',').map(c => c.trim());
-
     if (!('send' in channel)) {
       await interaction.reply({ content: 'Invalid channel.', ephemeral: true });
       return;
     }
-
+    const cfg = await getDashboardConfig(client, interaction.guildId!);
+    const cats = cfg.ticketCategories || [];
+    if (cats.length === 0) {
+      await interaction.reply({ content: 'No ticket categories configured. Use /dashboard to add some.', ephemeral: true });
+      return;
+    }
     const embed = new EmbedBuilder()
-      .setTitle(name)
-      .setDescription('Select a category below to open a ticket.')
+      .setTitle('Support Tickets')
+      .setDescription('Select a category to open a ticket.')
       .setColor(0xff0000);
-
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`ticket_panel_${Date.now()}`)
       .setPlaceholder('Select a category')
-      .addOptions(categories.map(cat => ({ label: cat, value: cat })));
-
+      .addOptions(cats.map(c => ({ label: c.name, value: c.id, description: c.description.slice(0, 100) })));
     const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
-
-    const message = await channel.send({ embeds: [embed], components: [row] });
-
-    await client.prisma.ticketPanel.create({
-      data: {
-        guildId: interaction.guildId!,
-        channelId: channel.id,
-        messageId: message.id,
-        name,
-        categories: JSON.stringify(categories.map(c => ({ name: c }))),
-      },
-    });
-
-    await interaction.reply({ content: `Ticket panel created in ${channel}.`, ephemeral: true });
+    await channel.send({ embeds: [embed], components: [row] });
+    await interaction.reply({ content: 'Ticket panel posted.', ephemeral: true });
   },
 };
