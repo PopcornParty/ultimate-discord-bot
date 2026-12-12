@@ -20,3 +20,4 @@ jobs:
           DATABASE_URL: file:./ci.db
       - run: npm run build
       - run: npm test
+      - run: node tests/dashboard-feature.test.js
