@@ -70,7 +70,8 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
   }
 
   const guild = interaction.guild!;
-  let parentId: string | null = category.categoryChannelId || null;
+  const guildRecord = await client.prisma.guild.findUnique({ where: { id: guildId } });
+  let parentId: string | null = category.categoryChannelId || guildRecord?.ticketCategoryId || null;
   if (parentId) {
     const cat = await guild.channels.fetch(parentId).catch(() => null);
     if (!cat || cat.type !== ChannelType.GuildCategory) parentId = null;
