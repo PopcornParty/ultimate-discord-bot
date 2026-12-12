@@ -73,8 +73,8 @@ async function syncApplicationForms(client: UltimateClient, guildId: string, con
 }
 
 export async function getDashboardConfig(client: UltimateClient, guildId: string): Promise<DashboardConfig> {
-  const guild = await client.prisma.guild.findUnique({ where: { id: guildId } });
-  if (!guild?.dashboardConfig) return { ticketCategories: structuredClone(DEFAULT_CATEGORIES), appForms: structuredClone(DEFAULT_FORMS) };
+  const guild = await client.prisma.guild.upsert({ where: { id: guildId }, update: {}, create: { id: guildId, name: 'Unknown' } });
+  if (!guild.dashboardConfig) { const result = { ticketCategories: structuredClone(DEFAULT_CATEGORIES), appForms: structuredClone(DEFAULT_FORMS) }; await syncApplicationForms(client, guildId, result); return result; }
   try {
     const parsed = JSON.parse(guild.dashboardConfig);
     const result = { ...parsed, ticketCategories: parsed.ticketCategories || structuredClone(DEFAULT_CATEGORIES), appForms: parsed.appForms || structuredClone(DEFAULT_FORMS) };
