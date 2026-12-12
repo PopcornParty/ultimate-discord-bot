@@ -2,90 +2,342 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handleApplicationButton = handleApplicationButton;
 exports.handleApplicationModal = handleApplicationModal;
-exports.handleApplicationReview = handleApplicationReview;
+exports.handleApplicationSelect = handleApplicationSelect;
 const discord_js_1 = require("discord.js");
-async function handleApplicationButton(interaction, client) {
-    const formId = interaction.customId.slice('app_apply_'.length);
-    const form = await client.prisma.applicationForm.findUnique({ where: { id: formId } });
-    if (!form || !form.enabled || form.guildId !== interaction.guildId)
-        return interaction.reply({ content: 'This application form is unavailable.', ephemeral: true });
-    const questions = JSON.parse(form.questions || '[]');
-    if (!questions.length || questions.length > 5)
-        return interaction.reply({ content: 'This form is not configured correctly. Ask an administrator to check it.', ephemeral: true });
-    const modal = new discord_js_1.ModalBuilder().setCustomId(`app_modal_${formId}`).setTitle(form.name.slice(0, 45));
-    questions.forEach((q, i) => {
-        const input = new discord_js_1.TextInputBuilder().setCustomId(`q${i}`).setLabel(String(q.label || `Question ${i + 1}`).slice(0, 45)).setStyle(q.style === 'SHORT' ? discord_js_1.TextInputStyle.Short : discord_js_1.TextInputStyle.Paragraph).setRequired(q.required !== false).setMaxLength(600);
+const constants_1 = require("../../constants");
+const config_1 = require("../dashboard/config");
+const drafts = new Map();
+const VALID_TYPES = ['builder', 'staff', 'partner'];
+function reviewerRoleFor(type, cfg) {
+    if (type === 'builder')
+        return cfg.builderReviewerRoleId;
+    if (type === 'staff')
+        return cfg.staffReviewerRoleId;
+    if (type === 'partner')
+        return cfg.partnerReviewerRoleId;
+    return undefined;
+}
+function reviewerHasAccess(interaction, roleId) {
+    if ((0, constants_1.isOwner)(interaction.user.id))
+        return true;
+    if (!roleId || !interaction.member || !('roles' in interaction.member))
+        return false;
+    const roles = interaction.member.roles;
+    return Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId);
+}
+async function showQuestionBatch(interaction, draft, token) {
+    const start = draft.nextIndex;
+    const questions = draft.form.questions.slice(start, start + 5);
+    if (!questions.length) {
+        await interaction.reply({ content: 'This form has no questions configured.', ephemeral: true });
+        return;
+    }
+    const modal = new discord_js_1.ModalBuilder()
+        .setCustomId(`app_modal_${token}_${start}`)
+        .setTitle(draft.form.title.slice(0, 45));
+    questions.forEach((question, offset) => {
+        const index = start + offset;
+        const input = new discord_js_1.TextInputBuilder()
+            .setCustomId(`q${index}`)
+            .setLabel(question.label.slice(0, 45))
+            .setStyle(question.style === 'paragraph' ? discord_js_1.TextInputStyle.Paragraph : discord_js_1.TextInputStyle.Short)
+            .setRequired(question.required);
         modal.addComponents(new discord_js_1.ActionRowBuilder().addComponents(input));
     });
     await interaction.showModal(modal);
 }
-async function handleApplicationModal(interaction, client) {
-    const formId = interaction.customId.slice('app_modal_'.length);
-    const form = await client.prisma.applicationForm.findUnique({ where: { id: formId } });
-    if (!form || !form.enabled || form.guildId !== interaction.guildId)
-        return interaction.reply({ content: 'This form is no longer available.', ephemeral: true });
-    const questions = JSON.parse(form.questions || '[]');
-    const answers = {};
-    questions.forEach((q, i) => { answers[q.label || `Question ${i + 1}`] = interaction.fields.getTextInputValue(`q${i}`) || '(not answered)'; });
-    if (!form.reviewChannelId)
-        return interaction.reply({ content: 'This application has no review channel configured. Please contact a server administrator.', ephemeral: true });
-    const channel = await interaction.guild.channels.fetch(form.reviewChannelId).catch(() => null);
-    if (!channel?.isTextBased() || !('send' in channel))
-        return interaction.reply({ content: 'The configured application review channel is unavailable. Please contact a server administrator.', ephemeral: true });
-    const application = await client.prisma.application.create({ data: { guildId: interaction.guildId, formId, userId: interaction.user.id, answers: JSON.stringify(answers), status: 'pending' } });
-    const embed = new discord_js_1.EmbedBuilder().setTitle(`Application: ${form.name}`).setDescription(`Applicant: <@${interaction.user.id}> (\`${interaction.user.id}\`)\nApplication ID: \`${application.id}\`\n\n${Object.entries(answers).map(([q, a]) => `**${q}**\n${a}`).join('\n\n')}`).setColor(0xe53935).setTimestamp();
-    const row = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder().setCustomId(`app_review_accept_${application.id}`).setLabel('Accept').setStyle(discord_js_1.ButtonStyle.Success), new discord_js_1.ButtonBuilder().setCustomId(`app_review_deny_${application.id}`).setLabel('Deny').setStyle(discord_js_1.ButtonStyle.Danger));
-    await channel.send({ embeds: [embed], components: [row] });
-    await interaction.reply({ content: 'Your application has been submitted and sent to the review team.', ephemeral: true });
+async function publishApplication(interaction, client, draft) {
+    const app = await client.prisma.application.update({
+        where: { id: draft.appId },
+        data: { answers: JSON.stringify(draft.answers), status: 'pending', reviewNotes: null },
+    });
+    const cfg = await (0, config_1.getDashboardConfig)(client, draft.guildId);
+    let reviewPosted = false;
+    if (cfg.appReviewChannelId) {
+        const channel = await interaction.guild?.channels.fetch(cfg.appReviewChannelId).catch(() => null);
+        if (channel && channel.isTextBased() && 'send' in channel) {
+            const roleId = reviewerRoleFor(draft.type, cfg);
+            const fields = Object.entries(draft.answers).slice(0, 25).map(([question, answer]) => ({
+                name: question.slice(0, 256),
+                value: (answer || '(No answer)').slice(0, 1024),
+            }));
+            const embed = new discord_js_1.EmbedBuilder()
+                .setTitle(`${draft.form.title} — ${app.id}`.slice(0, 256))
+                .setDescription(`Applicant: <@${draft.userId}>\nType: ${draft.type}\nSubmitted: <t:${Math.floor(Date.now() / 1000)}:f>`)
+                .addFields(fields)
+                .setColor(0xff0000)
+                .setFooter({ text: `Application ID: ${app.id}` });
+            const controls = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder().setCustomId(`app_approve_${app.id}`).setLabel('Approve').setStyle(discord_js_1.ButtonStyle.Success), new discord_js_1.ButtonBuilder().setCustomId(`app_reject_${app.id}`).setLabel('Reject').setStyle(discord_js_1.ButtonStyle.Danger), new discord_js_1.ButtonBuilder().setCustomId(`app_info_${app.id}`).setLabel('Request Info').setStyle(discord_js_1.ButtonStyle.Secondary));
+            await channel.send({
+                content: roleId ? `<@&${roleId}>` : 'New application submitted — no reviewer role is configured.',
+                embeds: [embed],
+                components: [controls],
+                allowedMentions: { roles: roleId ? [roleId] : [] },
+            });
+            reviewPosted = true;
+        }
+    }
+    await interaction.reply({
+        content: reviewPosted
+            ? `Application submitted successfully! Your application ID is ${app.id}.`
+            : `Your application was saved (ID: ${app.id}), but the review channel is not configured or unavailable. Please contact the server team.`,
+        ephemeral: true,
+    });
 }
-async function handleApplicationReview(interaction, client) {
-    const [, , decision, applicationId] = interaction.customId.split('_');
-    const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId } });
-    const reviewer = await interaction.guild.members.fetch(interaction.user.id);
-    if (!settings?.highStaffRoleId || !reviewer.roles.cache.has(settings.highStaffRoleId))
-        return interaction.reply({ content: 'Only configured High Staff can review applications.', ephemeral: true });
-    const app = await client.prisma.application.findUnique({ where: { id: applicationId }, include: { form: true } });
-    if (!app || app.guildId !== interaction.guildId || app.status !== 'pending')
-        return interaction.reply({ content: 'This application has already been reviewed or no longer exists.', ephemeral: true });
-    if (decision !== 'accept' && decision !== 'deny')
-        return interaction.reply({ content: 'Invalid review action.', ephemeral: true });
-    let roleId = null;
-    if (decision === 'accept') {
-        let hierarchy = [];
+async function handleApplicationButton(interaction, client) {
+    const parts = interaction.customId.split('_');
+    const action = parts[1] === 'review' ? parts[2] : parts[1];
+    if (action === 'continue') {
+        const token = parts[2];
+        let draft = drafts.get(token);
+        if (!draft) {
+            const saved = await client.prisma.application.findUnique({ where: { id: token } });
+            if (saved && saved.status === 'draft' && saved.userId === interaction.user.id && saved.guildId === interaction.guildId) {
+                try {
+                    const meta = JSON.parse(saved.reviewNotes || '{}');
+                    const form = meta.form;
+                    if (form?.questions && Number.isInteger(meta.nextIndex)) {
+                        draft = { appId: saved.id, guildId: saved.guildId, userId: saved.userId, type: saved.type, form, answers: JSON.parse(saved.answers || '{}'), nextIndex: meta.nextIndex, createdAt: meta.createdAt || Date.now() };
+                        drafts.set(token, draft);
+                    }
+                }
+                catch { }
+            }
+        }
+        if (!draft || draft.userId !== interaction.user.id || draft.guildId !== interaction.guildId) {
+            await interaction.reply({ content: 'This application session has expired. Please start again.', ephemeral: true });
+            return;
+        }
+        if (Date.now() - draft.createdAt > 30 * 60 * 1000) {
+            drafts.delete(token);
+            await interaction.reply({ content: 'This application session has expired. Please start again.', ephemeral: true });
+            return;
+        }
+        await showQuestionBatch(interaction, draft, token);
+        return;
+    }
+    if (action === 'start') {
+        const type = parts[2];
+        if (!VALID_TYPES.includes(type)) {
+            await interaction.reply({ content: 'Unknown application type.', ephemeral: true });
+            return;
+        }
+        const cfg = await (0, config_1.getDashboardConfig)(client, interaction.guildId);
+        const form = cfg.appForms?.[type];
+        if (!form || !form.enabled) {
+            await interaction.reply({ content: 'This application type is currently disabled.', ephemeral: true });
+            return;
+        }
+        const pending = await client.prisma.application.findFirst({
+            where: { guildId: interaction.guildId, userId: interaction.user.id, type, status: { in: ['pending', 'reviewing'] } },
+        });
+        if (pending) {
+            await interaction.reply({ content: 'You already have an application awaiting review for this type.', ephemeral: true });
+            return;
+        }
+        if (!form.questions.length) {
+            await interaction.reply({ content: 'This application form has no questions configured yet. Please contact the server owner.', ephemeral: true });
+            return;
+        }
+        const createdAt = Date.now();
+        const savedDraft = await client.prisma.application.create({
+            data: {
+                guildId: interaction.guildId,
+                formId: `${interaction.guildId}_${type}`,
+                userId: interaction.user.id,
+                answers: '{}',
+                status: 'draft',
+                type,
+                reviewNotes: JSON.stringify({ form, nextIndex: 0, createdAt }),
+            },
+        });
+        const draft = {
+            appId: savedDraft.id,
+            guildId: interaction.guildId,
+            userId: interaction.user.id,
+            type,
+            form,
+            answers: {},
+            nextIndex: 0,
+            createdAt,
+        };
+        drafts.set(savedDraft.id, draft);
+        await showQuestionBatch(interaction, draft, savedDraft.id);
+        return;
+    }
+    if (action === 'approve' || action === 'reject' || action === 'info') {
+        const appId = (parts[1] === 'review' ? parts.slice(3) : parts.slice(2)).join('_');
+        const app = await client.prisma.application.findUnique({ where: { id: appId } });
+        if (!app) {
+            await interaction.reply({ content: 'Application not found.', ephemeral: true });
+            return;
+        }
+        if (interaction.guildId !== app.guildId) {
+            await interaction.reply({ content: 'This application belongs to a different server.', ephemeral: true });
+            return;
+        }
+        const cfg = await (0, config_1.getDashboardConfig)(client, app.guildId);
+        if (!(reviewerHasAccess(interaction, reviewerRoleFor(app.type, cfg)))) {
+            await interaction.reply({ content: 'You are not authorised to review this application.', ephemeral: true });
+            return;
+        }
+        if (app.status !== 'pending' && app.status !== 'reviewing') {
+            await interaction.reply({ content: 'This application has already been decided.', ephemeral: true });
+            return;
+        }
+        if (action === 'info') {
+            const modal = new discord_js_1.ModalBuilder().setCustomId(`app_info_modal_${appId}`).setTitle('Request More Information');
+            const input = new discord_js_1.TextInputBuilder().setCustomId('note').setLabel('What information is needed?').setStyle(discord_js_1.TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000);
+            modal.addComponents(new discord_js_1.ActionRowBuilder().addComponents(input));
+            await interaction.showModal(modal);
+            return;
+        }
+        const newStatus = action === 'approve' ? 'accepted' : 'rejected';
+        const decision = await client.prisma.application.updateMany({
+            where: { id: appId, guildId: app.guildId, status: { in: ['pending', 'reviewing'] } },
+            data: { status: newStatus, reviewedBy: interaction.user.id, reviewedAt: new Date() },
+        });
+        if (!decision.count) {
+            await interaction.reply({ content: 'This application has already been decided.', ephemeral: true });
+            return;
+        }
+        await interaction.update({ content: `Application ${newStatus} by <@${interaction.user.id}>.`, components: [], embeds: interaction.message.embeds });
         try {
-            hierarchy = JSON.parse(settings.staffHierarchy || '[]');
+            const user = await client.users.fetch(app.userId);
+            await user.send(`Your ${app.type} application in **${interaction.guild?.name || 'the server'}** was ${newStatus}.`).catch(() => { });
         }
         catch { }
-        hierarchy = hierarchy.filter(r => r.roleId).sort((a, b) => a.position - b.position);
-        roleId = hierarchy[0]?.roleId || settings.staffRoleId;
-        if (!roleId)
-            return interaction.reply({ content: 'No lowest staff rank is configured. Set up the staff hierarchy first.', ephemeral: true });
-        const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
-        const botMember = await interaction.guild.members.fetchMe();
-        if (!role || !botMember.permissions.has('ManageRoles') || role.position >= botMember.roles.highest.position)
-            return interaction.reply({ content: 'The bot cannot assign the configured starting role. Check Manage Roles and move the bot role above the staff role.', ephemeral: true });
-        const member = await interaction.guild.members.fetch(app.userId).catch(() => null);
-        if (!member)
-            return interaction.reply({ content: 'The applicant is no longer in this server. No role was assigned.', ephemeral: true });
+        return;
     }
-    const nextStatus = decision === 'accept' ? 'accepted' : 'denied';
-    const claimed = await client.prisma.application.updateMany({ where: { id: app.id, status: 'pending' }, data: { status: nextStatus, reviewerId: interaction.user.id } });
-    if (claimed.count !== 1)
-        return interaction.reply({ content: 'Another reviewer has already processed this application.', ephemeral: true });
-    if (decision === 'accept' && roleId) {
+}
+async function handleApplicationModal(interaction, client) {
+    if (interaction.customId.startsWith('app_info_modal_')) {
+        const appId = interaction.customId.slice('app_info_modal_'.length);
+        const note = interaction.fields.getTextInputValue('note').trim();
+        const app = await client.prisma.application.findUnique({ where: { id: appId } });
+        if (!app) {
+            await interaction.reply({ content: 'Application not found.', ephemeral: true });
+            return;
+        }
+        if (interaction.guildId !== app.guildId) {
+            await interaction.reply({ content: 'This application belongs to a different server.', ephemeral: true });
+            return;
+        }
+        const cfg = await (0, config_1.getDashboardConfig)(client, app.guildId);
+        const roleId = reviewerRoleFor(app.type, cfg);
+        const authorised = reviewerHasAccess(interaction, roleId);
+        if (!authorised || (app.status !== 'pending' && app.status !== 'reviewing')) {
+            await interaction.reply({ content: 'You cannot update this application.', ephemeral: true });
+            return;
+        }
+        const changed = await client.prisma.application.updateMany({
+            where: { id: appId, guildId: app.guildId, status: { in: ['pending', 'reviewing'] } },
+            data: { moreInfo: note, status: 'reviewing', reviewedBy: interaction.user.id },
+        });
+        if (!changed.count) {
+            await interaction.reply({ content: 'This application has already been decided.', ephemeral: true });
+            return;
+        }
+        await interaction.reply({ content: 'More information requested and sent to the applicant.', ephemeral: true });
         try {
-            const member = await interaction.guild.members.fetch(app.userId);
-            await member.roles.add(roleId, `Application accepted by ${interaction.user.tag}`);
+            const user = await client.users.fetch(app.userId);
+            await user.send(`A reviewer requested more information for your ${app.type} application:\n\n${note}`).catch(() => { });
         }
-        catch (error) {
-            await client.prisma.application.update({ where: { id: app.id }, data: { status: 'pending', reviewerId: null } });
-            console.error('Failed to assign staff role after application acceptance:', error);
-            return interaction.reply({ content: 'Could not assign the staff role, so the application was returned to pending. Check bot role permissions.', ephemeral: true });
-        }
+        catch { }
+        return;
     }
-    await interaction.update({ content: `Reviewed by <@${interaction.user.id}> — **${decision === 'accept' ? 'ACCEPTED' : 'DENIED'}**`, embeds: interaction.message.embeds, components: [] });
-    const applicant = await client.users.fetch(app.userId).catch(() => null);
-    if (applicant)
-        await applicant.send(`Your ${app.form.name} application in **${interaction.guild.name}** was ${decision === 'accept' ? 'accepted' : 'not accepted'}.`).catch(() => { });
+    if (interaction.customId.startsWith('app_modal_')) {
+        const parts = interaction.customId.split('_');
+        const token = parts[2];
+        const startIndex = Number(parts[3] || 0);
+        let draft = drafts.get(token);
+        if (!draft) {
+            const saved = await client.prisma.application.findUnique({ where: { id: token } });
+            if (saved && saved.status === 'draft' && saved.userId === interaction.user.id && saved.guildId === interaction.guildId) {
+                try {
+                    const meta = JSON.parse(saved.reviewNotes || '{}');
+                    const form = meta.form;
+                    if (form?.questions && Number.isInteger(meta.nextIndex)) {
+                        draft = { appId: saved.id, guildId: saved.guildId, userId: saved.userId, type: saved.type, form, answers: JSON.parse(saved.answers || '{}'), nextIndex: meta.nextIndex, createdAt: meta.createdAt || Date.now() };
+                        drafts.set(token, draft);
+                    }
+                }
+                catch { }
+            }
+        }
+        if (!draft || draft.userId !== interaction.user.id || draft.guildId !== interaction.guildId || !Number.isInteger(startIndex)) {
+            await interaction.reply({ content: 'This application session has expired. Please start again.', ephemeral: true });
+            return;
+        }
+        if (Date.now() - draft.createdAt > 30 * 60 * 1000 || startIndex !== draft.nextIndex) {
+            drafts.delete(token);
+            await interaction.reply({ content: 'This application session has expired. Please start again.', ephemeral: true });
+            return;
+        }
+        const batchEnd = Math.min(startIndex + 5, draft.form.questions.length);
+        for (let i = startIndex; i < batchEnd; i++) {
+            const question = draft.form.questions[i];
+            let answer = '';
+            try {
+                answer = interaction.fields.getTextInputValue(`q${i}`).trim();
+            }
+            catch { }
+            if (question.required && !answer) {
+                await interaction.reply({ content: `Please answer the required question: **${question.label}**. Restart the application to try again.`, ephemeral: true });
+                drafts.delete(token);
+                return;
+            }
+            draft.answers[`${i + 1}. ${question.label}`] = answer;
+        }
+        draft.nextIndex = batchEnd;
+        await client.prisma.application.update({
+            where: { id: draft.appId },
+            data: { answers: JSON.stringify(draft.answers), reviewNotes: JSON.stringify({ form: draft.form, nextIndex: draft.nextIndex, createdAt: draft.createdAt }) },
+        });
+        if (batchEnd < draft.form.questions.length) {
+            const row = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder().setCustomId(`app_continue_${token}`).setLabel(`Continue (${batchEnd + 1}/${draft.form.questions.length})`).setStyle(discord_js_1.ButtonStyle.Primary));
+            await interaction.reply({
+                content: `Your answers have been saved. Continue to the next section (${batchEnd + 1}–${Math.min(batchEnd + 5, draft.form.questions.length)} of ${draft.form.questions.length}).`,
+                components: [row],
+                ephemeral: true,
+            });
+            return;
+        }
+        drafts.delete(token);
+        await publishApplication(interaction, client, draft);
+        return;
+    }
+    await interaction.reply({ content: 'Unknown application form action.', ephemeral: true });
+}
+async function handleApplicationSelect(interaction, client) {
+    const type = interaction.values[0];
+    if (!VALID_TYPES.includes(type)) {
+        await interaction.reply({ content: 'Unknown application type.', ephemeral: true });
+        return;
+    }
+    const cfg = await (0, config_1.getDashboardConfig)(client, interaction.guildId);
+    const form = cfg.appForms?.[type];
+    if (!form || !form.enabled) {
+        await interaction.reply({ content: 'This application type is currently disabled.', ephemeral: true });
+        return;
+    }
+    const pending = await client.prisma.application.findFirst({
+        where: { guildId: interaction.guildId, userId: interaction.user.id, type, status: { in: ['pending', 'reviewing'] } },
+    });
+    if (pending) {
+        await interaction.reply({ content: 'You already have an application awaiting review for this type.', ephemeral: true });
+        return;
+    }
+    if (!form.questions.length) {
+        await interaction.reply({ content: 'This application form has no questions configured yet.', ephemeral: true });
+        return;
+    }
+    const createdAt = Date.now();
+    const savedDraft = await client.prisma.application.create({
+        data: { guildId: interaction.guildId, formId: type, userId: interaction.user.id, answers: '{}', status: 'draft', type, reviewNotes: JSON.stringify({ form, nextIndex: 0, createdAt }) },
+    });
+    const draft = { appId: savedDraft.id, guildId: interaction.guildId, userId: interaction.user.id, type: type, form, answers: {}, nextIndex: 0, createdAt };
+    drafts.set(savedDraft.id, draft);
+    await showQuestionBatch(interaction, draft, savedDraft.id);
 }
 //# sourceMappingURL=handler.js.map

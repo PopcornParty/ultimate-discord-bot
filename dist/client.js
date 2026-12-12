@@ -74,7 +74,7 @@ class UltimateClient extends discord_js_1.Client {
             const allowed = new Set([
                 'general', 'moderation', 'tickets', 'applications', 'roles',
                 'leveling', 'giveaways', 'suggestions', 'polls', 'info',
-                'config', 'welcome', 'logging', 'fun', 'utility'
+                'config', 'welcome', 'logging', 'fun', 'utility', 'dashboard'
             ]);
             if (!allowed.has(category))
                 continue;

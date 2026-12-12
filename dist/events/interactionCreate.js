@@ -63,6 +63,13 @@ exports.default = {
         else if (interaction.isStringSelectMenu()) {
             await handleSelectMenu(interaction, client);
         }
+        else if (interaction.isRoleSelectMenu() || interaction.isChannelSelectMenu()) {
+            const { handleDashboardRoleSelect, handleDashboardChannelSelect } = await Promise.resolve().then(() => __importStar(require('../systems/dashboard/handler')));
+            if (interaction.isChannelSelectMenu())
+                await handleDashboardChannelSelect(interaction, client);
+            else
+                await handleDashboardRoleSelect(interaction, client);
+        }
         else if (interaction.isModalSubmit()) {
             await handleModal(interaction, client);
         }
@@ -86,14 +93,9 @@ async function handleButton(interaction, client) {
         await client.prisma.staffCheck.update({ where: { id: check.id }, data: { completed: JSON.stringify(completed) } });
         return interaction.reply({ content: 'Acknowledged — thanks for checking in.', ephemeral: true });
     }
-    if (customId.startsWith('ticket_open_')) {
-        const { handleTicketOpenButton } = await Promise.resolve().then(() => __importStar(require('../systems/tickets/handler')));
-        await handleTicketOpenButton(interaction, client);
-        return;
-    }
     if (customId.startsWith('app_review_')) {
-        const { handleApplicationReview } = await Promise.resolve().then(() => __importStar(require('../systems/applications/handler')));
-        await handleApplicationReview(interaction, client);
+        const { handleApplicationButton } = await Promise.resolve().then(() => __importStar(require('../systems/applications/handler')));
+        await handleApplicationButton(interaction, client);
         return;
     }
     if (customId.startsWith('ticket_')) {
@@ -120,6 +122,11 @@ async function handleButton(interaction, client) {
         await handleConfigButton(interaction, client);
         return;
     }
+    if (customId.startsWith('dash_')) {
+        const { handleDashboardButton } = await Promise.resolve().then(() => __importStar(require('../systems/dashboard/handler')));
+        await handleDashboardButton(interaction, client);
+        return;
+    }
     await interaction.reply({ content: 'Unknown button interaction.', ephemeral: true });
 }
 async function handleSelectMenu(interaction, client) {
@@ -134,6 +141,16 @@ async function handleSelectMenu(interaction, client) {
         await handleRoleSelect(interaction, client);
         return;
     }
+    if (customId === 'app_select_panel' || customId.startsWith('app_select_')) {
+        const { handleApplicationSelect } = await Promise.resolve().then(() => __importStar(require('../systems/applications/handler')));
+        await handleApplicationSelect(interaction, client);
+        return;
+    }
+    if (customId === 'dash_section' || customId.startsWith('dash_set_') || customId === 'dash_form_type' || customId === 'dash_category_staff' || customId.startsWith('dash_form_question_')) {
+        const { handleDashboardSelect } = await Promise.resolve().then(() => __importStar(require('../systems/dashboard/handler')));
+        await handleDashboardSelect(interaction, client);
+        return;
+    }
     if (customId === 'config_section') {
         await handleConfigSelect(interaction, client);
         return;
@@ -142,14 +159,19 @@ async function handleSelectMenu(interaction, client) {
 }
 async function handleModal(interaction, client) {
     const customId = interaction.customId;
-    if (customId.startsWith('ticket_modal_')) {
+    if (customId.startsWith('ticket_modal_') || customId.startsWith('ticket_user_') || customId.startsWith('ticket_rename_')) {
         const { handleTicketModal } = await Promise.resolve().then(() => __importStar(require('../systems/tickets/handler')));
         await handleTicketModal(interaction, client);
         return;
     }
-    if (customId.startsWith('app_modal_')) {
+    if (customId.startsWith('app_modal_') || customId.startsWith('app_info_modal_')) {
         const { handleApplicationModal } = await Promise.resolve().then(() => __importStar(require('../systems/applications/handler')));
         await handleApplicationModal(interaction, client);
+        return;
+    }
+    if (customId.startsWith('dash_')) {
+        const { handleDashboardModal } = await Promise.resolve().then(() => __importStar(require('../systems/dashboard/handler')));
+        await handleDashboardModal(interaction, client);
         return;
     }
     if (customId === 'config_identity_modal') {
