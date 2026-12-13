@@ -1,10 +1,9 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, TextChannel, EmbedBuilder } from 'discord.js';
 import { UltimateClient } from '../../client';
+import { pickGiveawayWinners, parseGiveawayData } from '../../systems/giveaways/data';
 
 export default {
-  data: new SlashCommandBuilder().setName('end').setDescription('End a giveaway early')
-    .addStringOption(o => o.setName('message_id').setDescription('Giveaway message ID').setRequired(true))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+  data: new SlashCommandBuilder().setName('end').setDescription('End a giveaway early').addStringOption(o => o.setName('message_id').setDescription('Giveaway message ID').setRequired(true)).setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
     const id = interaction.options.getString('message_id', true);
     const giveaway = await client.prisma.giveaway.findFirst({ where: { messageId: id, guildId: interaction.guildId! } });
@@ -14,11 +13,11 @@ export default {
     if (!channel?.isTextBased() || !('messages' in channel)) return interaction.reply({ content: 'The giveaway channel is unavailable.', ephemeral: true });
     const message = await (channel as TextChannel).messages.fetch(giveaway.messageId).catch(() => null);
     if (!message) return interaction.reply({ content: 'The giveaway message could not be found.', ephemeral: true });
-    const entries: string[] = JSON.parse(giveaway.entries || '[]');
-    const winners = entries.sort(() => Math.random() - 0.5).slice(0, Math.min(giveaway.winners, entries.length));
+    const data = parseGiveawayData(giveaway.entries);
+    const winners = pickGiveawayWinners(giveaway.entries, giveaway.winners);
     await client.prisma.giveaway.update({ where: { id: giveaway.id }, data: { ended: true } });
-    const embed = EmbedBuilder.from(message.embeds[0] ?? new EmbedBuilder()).setTitle('🎉 Giveaway ended').setDescription(`**Prize:** ${giveaway.prize}\n**Entries:** ${entries.length}\n**Winners:** ${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}`).setColor(0x808080);
+    const embed = EmbedBuilder.from(message.embeds[0] ?? new EmbedBuilder()).setTitle('🎉 Giveaway ended').setDescription('**Prize:** ' + giveaway.prize + '\n**Entries:** ' + data.entrants.length + '\n**Winners:** ' + (winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries')).setColor(0x808080);
     await message.edit({ embeds: [embed], components: [] });
-    await interaction.reply({ content: winners.length ? `Giveaway ended. Winner(s): ${winners.map(u => '<@' + u + '>').join(', ')}` : 'Giveaway ended with no entries.', allowedMentions: { users: winners } });
+    await interaction.reply({ content: winners.length ? 'Giveaway ended. Winner(s): ' + winners.map(u => '<@' + u + '>').join(', ') : 'Giveaway ended with no entries.', allowedMentions: { users: winners } });
   },
 };
