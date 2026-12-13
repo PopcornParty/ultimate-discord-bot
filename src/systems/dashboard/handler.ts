@@ -112,6 +112,9 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const channelRow = new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
       new ChannelSelectMenuBuilder().setCustomId('dash_set_welcomechannel').setPlaceholder('Choose welcome channel').addChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1),
     );
+    const goodbyeRow = new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
+      new ChannelSelectMenuBuilder().setCustomId('dash_set_goodbyechannel').setPlaceholder('Choose goodbye channel').addChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1),
+    );
     const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId('dash_welcome_message').setLabel('Edit welcome / goodbye messages').setStyle(ButtonStyle.Primary),
     );
@@ -119,13 +122,21 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       .setDescription('Choose where member join messages are sent, then customise the messages. Settings are saved for this server only.')
       .addFields(
         { name: 'Welcome channel', value: guild?.welcomeChannelId ? `<#${guild.welcomeChannelId}>` : 'Not configured', inline: true },
+        { name: 'Goodbye channel', value: guild?.goodbyeChannelId ? `<#${guild.goodbyeChannelId}>` : 'Not configured', inline: true },
         { name: 'Welcome message', value: settings?.welcomeMessage ? 'Custom message saved' : 'Default message', inline: true },
         { name: 'Goodbye message', value: settings?.goodbyeMessage ? 'Custom message saved' : 'Default message', inline: true },
       );
-    await interaction.reply({ embeds: [embed], components: [channelRow, controls, dashboardNav()], ephemeral: true });
+    await interaction.reply({ embeds: [embed], components: [channelRow, goodbyeRow, controls, dashboardNav()], ephemeral: true });
     return;
   }
 
+  if (interaction.customId === 'dash_rank_add') {
+    const row = new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
+      new RoleSelectMenuBuilder().setCustomId('dash_rank_role').setPlaceholder('Choose the Discord role for this rank').setMinValues(1).setMaxValues(1),
+    );
+    await interaction.reply({ content: 'Select the Discord role to add to the staff hierarchy:', components: [row], ephemeral: true });
+    return;
+  }
   if (action === 'welcome_message') {
     const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId! } });
     const modal = new ModalBuilder().setCustomId('dash_welcome_message_modal').setTitle('Welcome & Goodbye Messages');
@@ -172,6 +183,27 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
         { name: 'Staff Checks', value: settings?.staffCheckChannelId ? `<#${settings.staffCheckChannelId}>` : 'Not configured', inline: true },
       );
     await interaction.reply({ embeds: [embed], components: [staffRole, highRole, staffLog, checkLog, dashboardNav()], ephemeral: true });
+    return;
+  }
+
+  if (action === 'staff_hierarchy') {
+    const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId! } });
+    let ranks: { name: string; roleId: string; position: number }[] = [];
+    try { ranks = JSON.parse(settings?.staffHierarchy || '[]'); } catch { ranks = []; }
+    ranks = ranks.filter(rank => rank && typeof rank.name === 'string' && typeof rank.roleId === 'string').sort((a, b) => a.position - b.position);
+    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('🏅 Staff rank hierarchy')
+      .setDescription('Manage the ordered staff ranks used by /promote and /demote. Higher entries are higher in the hierarchy.')
+      .addFields({ name: `Configured ranks • ${ranks.length}`, value: ranks.map((rank, index) => `**${index + 1}. ${rank.name}** — <@&${rank.roleId}>`).join('\n') || 'No ranks configured yet. Add your first rank below.' });
+    const add = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId('dash_rank_add').setLabel('Add rank').setEmoji('➕').setStyle(ButtonStyle.Success),
+    );
+    const rows: any[] = [add];
+    if (ranks.length) rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder().setCustomId('dash_rank_select').setPlaceholder('Select a rank to move or remove')
+        .addOptions(ranks.slice(0, 25).map(rank => ({ label: rank.name.slice(0, 100), value: rank.roleId }))),
+    ));
+    rows.push(dashboardNav());
+    await interaction.reply({ embeds: [embed], components: rows, ephemeral: true });
     return;
   }
 
@@ -229,6 +261,26 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
         { name: 'Staff movements', value: settings?.staffLogChannelId ? `<#${settings.staffLogChannelId}>` : 'Not configured', inline: true },
       );
     await interaction.reply({ embeds: [embed], components: [ticketRow, modRow, staffRow, dashboardNav()], ephemeral: true });
+    return;
+  }
+
+  if (action.startsWith('rank_up_') || action.startsWith('rank_down_') || action.startsWith('rank_remove_')) {
+    const [operation, roleId] = action.startsWith('rank_up_') ? ['up', action.slice('rank_up_'.length)] : action.startsWith('rank_down_') ? ['down', action.slice('rank_down_'.length)] : ['remove', action.slice('rank_remove_'.length)];
+    const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId! } });
+    let ranks: { name: string; roleId: string; position: number }[] = [];
+    try { ranks = JSON.parse(settings?.staffHierarchy || '[]'); } catch { ranks = []; }
+    ranks.sort((a, b) => a.position - b.position);
+    const index = ranks.findIndex(rank => rank.roleId === roleId);
+    if (index < 0) { await interaction.reply({ content: 'That rank no longer exists. Refresh the hierarchy.', ephemeral: true }); return; }
+    if (operation === 'remove') ranks.splice(index, 1);
+    else {
+      const target = operation === 'up' ? index - 1 : index + 1;
+      if (target < 0 || target >= ranks.length) { await interaction.reply({ content: 'That rank is already at the end of the hierarchy.', ephemeral: true }); return; }
+      [ranks[index], ranks[target]] = [ranks[target], ranks[index]];
+    }
+    ranks = ranks.map((rank, position) => ({ ...rank, position }));
+    await client.prisma.guildSettings.upsert({ where: { guildId: interaction.guildId! }, update: { staffHierarchy: JSON.stringify(ranks) }, create: { guildId: interaction.guildId!, staffHierarchy: JSON.stringify(ranks) } });
+    await interaction.reply({ content: operation === 'remove' ? 'Staff rank removed.' : `Rank moved ${operation === 'up' ? 'up' : 'down'}.`, ephemeral: true });
     return;
   }
 
@@ -408,6 +460,22 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
 export async function handleDashboardSelect(interaction: StringSelectMenuInteraction, client: UltimateClient) {
   if (!canManageDashboard(interaction)) return deny(interaction);
   const value = interaction.values[0];
+  if (interaction.customId === 'dash_rank_select') {
+    const roleId = value;
+    const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId! } });
+    let ranks: { name: string; roleId: string; position: number }[] = [];
+    try { ranks = JSON.parse(settings?.staffHierarchy || '[]'); } catch { ranks = []; }
+    ranks.sort((a, b) => a.position - b.position);
+    const index = ranks.findIndex(rank => rank.roleId === roleId);
+    if (index < 0) { await interaction.reply({ content: 'That rank no longer exists. Refresh the hierarchy.', ephemeral: true }); return; }
+    const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`dash_rank_up_${roleId}`).setLabel('Move up').setStyle(ButtonStyle.Secondary).setDisabled(index === 0),
+      new ButtonBuilder().setCustomId(`dash_rank_down_${roleId}`).setLabel('Move down').setStyle(ButtonStyle.Secondary).setDisabled(index === ranks.length - 1),
+      new ButtonBuilder().setCustomId(`dash_rank_remove_${roleId}`).setLabel('Remove').setStyle(ButtonStyle.Danger),
+    );
+    await interaction.reply({ content: `Selected **${ranks[index].name}** — <@&${roleId}>`, components: [controls], ephemeral: true });
+    return;
+  }
   if (interaction.customId.startsWith('dash_form_question_')) {
     const type = interaction.customId.slice('dash_form_question_'.length) as 'builder' | 'staff' | 'partner';
     const cfg = await getDashboardConfig(client, interaction.guildId!);
@@ -469,6 +537,19 @@ export async function handleDashboardRoleSelect(interaction: any, client: Ultima
     }
     category.staffRoleId = roleId;
   }
+  else if (id === 'dash_rank_role') {
+    const roleId = roleId;
+    let ranks: { name: string; roleId: string; position: number }[] = [];
+    const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId! } });
+    try { ranks = JSON.parse(settings?.staffHierarchy || '[]'); } catch { ranks = []; }
+    if (ranks.some(rank => rank.roleId === roleId)) { await interaction.reply({ content: 'That role is already in the staff hierarchy.', ephemeral: true }); return; }
+    const modal = new ModalBuilder().setCustomId(`dash_rank_name_${roleId}`).setTitle('Name this staff rank');
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(
+      new TextInputBuilder().setCustomId('rank_name').setLabel('Rank name').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40),
+    ));
+    await interaction.showModal(modal);
+    return;
+  }
   else if (id === 'dash_set_staffrole') {
     cfg.staffRoleId = roleId;
     await client.prisma.guildSettings.upsert({ where: { guildId: interaction.guildId! }, update: { staffRoleId: roleId }, create: { guildId: interaction.guildId!, staffRoleId: roleId } });
@@ -495,6 +576,9 @@ export async function handleDashboardChannelSelect(interaction: any, client: Ult
   else if (id === 'dash_set_welcomechannel') {
     await client.prisma.guild.upsert({ where: { id: interaction.guildId! }, update: { welcomeChannelId: channelId }, create: { id: interaction.guildId!, name: interaction.guild?.name, welcomeChannelId: channelId } });
   }
+  else if (id === 'dash_set_goodbyechannel') {
+    await client.prisma.guild.upsert({ where: { id: interaction.guildId! }, update: { goodbyeChannelId: channelId }, create: { id: interaction.guildId!, name: interaction.guild?.name, goodbyeChannelId: channelId } });
+  }
   else if (id === 'dash_set_modlog') {
     await client.prisma.guild.upsert({ where: { id: interaction.guildId! }, update: { modLogChannelId: channelId }, create: { id: interaction.guildId!, name: interaction.guild?.name, modLogChannelId: channelId } });
   }
@@ -511,6 +595,20 @@ export async function handleDashboardChannelSelect(interaction: any, client: Ult
 
 export async function handleDashboardModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
   if (!canManageDashboard(interaction)) return deny(interaction);
+  if (interaction.customId.startsWith('dash_rank_name_')) {
+    const roleId = interaction.customId.slice('dash_rank_name_'.length);
+    const name = interaction.fields.getTextInputValue('rank_name').trim();
+    if (!name) { await interaction.reply({ content: 'Enter a rank name.', ephemeral: true }); return; }
+    const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId! } });
+    let ranks: { name: string; roleId: string; position: number }[] = [];
+    try { ranks = JSON.parse(settings?.staffHierarchy || '[]'); } catch { ranks = []; }
+    if (ranks.some(rank => rank.roleId === roleId)) { await interaction.reply({ content: 'That role is already in the hierarchy.', ephemeral: true }); return; }
+    if (ranks.length >= 25) { await interaction.reply({ content: 'The hierarchy is limited to 25 ranks.', ephemeral: true }); return; }
+    ranks.push({ name, roleId, position: ranks.length });
+    await client.prisma.guildSettings.upsert({ where: { guildId: interaction.guildId! }, update: { staffHierarchy: JSON.stringify(ranks) }, create: { guildId: interaction.guildId!, staffHierarchy: JSON.stringify(ranks) } });
+    await interaction.reply({ content: `Added **${name}** to the staff hierarchy.`, ephemeral: true });
+    return;
+  }
   if (interaction.customId === 'dash_welcome_message_modal') {
     const welcomeMessage = interaction.fields.getTextInputValue('welcome_message').trim() || null;
     const goodbyeMessage = interaction.fields.getTextInputValue('goodbye_message').trim() || null;
