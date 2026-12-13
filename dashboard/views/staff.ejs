@@ -10,7 +10,7 @@
 <h1 class="text-3xl font-bold mt-4">Welcome & Staff Controls</h1>
 <p class="muted mt-2 mb-6">Choose roles and channels directly from your Discord server. Changes are saved to the bot configuration.</p>
 <% if(saved){%><p class="bg-emerald-900/60 border border-emerald-700 p-3 rounded-lg mb-4">Settings saved successfully.</p><%}%>
-<% if(discordError){%><p class="bg-amber-950 border border-amber-800 text-amber-200 p-3 rounded-lg mb-4"><%= discordError %> You can still use the ID fallback fields below if needed.</p><%}%>
+<% if(discordError){%><p class="bg-amber-950 border border-amber-800 text-amber-200 p-3 rounded-lg mb-4"><%= discordError %> Check that Lighting Bot is in the server and that its token is configured on the dashboard host.</p><%}%>
 <form method="post" class="space-y-5">
 <section class="panel rounded-xl p-4 sm:p-5 space-y-3">
 <h2 class="text-xl font-semibold">Welcome message</h2>
