@@ -449,7 +449,7 @@ export async function handleDashboardSelect(interaction: StringSelectMenuInterac
 }
 
 export async function handleDashboardRoleSelect(interaction: any, client: UltimateClient) {
-  if (!isOwner(interaction.user.id)) return deny(interaction);
+  if (!canManageDashboard(interaction)) return deny(interaction);
   const roleId = interaction.values[0];
   const cfg = await getDashboardConfig(client, interaction.guildId!);
   const id = interaction.customId;
@@ -485,7 +485,7 @@ export async function handleDashboardRoleSelect(interaction: any, client: Ultima
 }
 
 export async function handleDashboardChannelSelect(interaction: any, client: UltimateClient) {
-  if (!isOwner(interaction.user.id)) return deny(interaction);
+  if (!canManageDashboard(interaction)) return deny(interaction);
   const channelId = interaction.values[0];
   const cfg = await getDashboardConfig(client, interaction.guildId!);
   const id = interaction.customId;
@@ -510,7 +510,7 @@ export async function handleDashboardChannelSelect(interaction: any, client: Ult
 }
 
 export async function handleDashboardModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
-  if (!isOwner(interaction.user.id)) return deny(interaction);
+  if (!canManageDashboard(interaction)) return deny(interaction);
   if (interaction.customId === 'dash_welcome_message_modal') {
     const welcomeMessage = interaction.fields.getTextInputValue('welcome_message').trim() || null;
     const goodbyeMessage = interaction.fields.getTextInputValue('goodbye_message').trim() || null;
