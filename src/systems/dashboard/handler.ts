@@ -420,15 +420,25 @@ export async function handleDashboardModal(interaction: ModalSubmitInteraction, 
     return;
   }
   if (interaction.customId === 'dash_add_category_modal') {
-    const name = interaction.fields.getTextInputValue('name');
-    const description = interaction.fields.getTextInputValue('description') || '';
+    const name = interaction.fields.getTextInputValue('name').trim();
+    const description = interaction.fields.getTextInputValue('description').trim();
     const cfg = await getDashboardConfig(client, interaction.guildId!);
     cfg.ticketCategories = cfg.ticketCategories || [];
-    cfg.ticketCategories.push({
-      id: name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || `cat${Date.now()}`,
-      name,
-      description,
-    });
+    if (cfg.ticketCategories.length >= 25) {
+      await interaction.reply({ content: 'Discord ticket panels support a maximum of 25 categories. Remove an unused category before adding another.', ephemeral: true });
+      return;
+    }
+    if (cfg.ticketCategories.some(category => category.name.toLowerCase() === name.toLowerCase())) {
+      await interaction.reply({ content: 'A ticket category with that name already exists.', ephemeral: true });
+      return;
+    }
+    const baseId = name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'category';
+    let id = baseId;
+    let suffix = 2;
+    while (cfg.ticketCategories.some(category => category.id === id)) {
+      id = `${baseId.slice(0, 16 - String(suffix).length)}${suffix++}`;
+    }
+    cfg.ticketCategories.push({ id, name, description });
     await saveDashboardConfig(client, interaction.guildId!, cfg);
     await interaction.reply({ content: `Category "${name}" added.`, ephemeral: true });
     return;
