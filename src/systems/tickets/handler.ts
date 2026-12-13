@@ -93,10 +93,11 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
     await saveDashboardConfig(client, guildId, cfg);
   }
 
+  const legacyStaffRoleId = category.staffRoleId || cfg.staffRoleId || cfg.ticketManagerRoleId;
   const staffRoleIds = [...new Set(
     category.special === 'spawner'
       ? [cfg.spawnerRoleId]
-      : [category.staffRoleId, cfg.staffRoleId, cfg.ticketManagerRoleId],
+      : [legacyStaffRoleId, category.staffRoleId, cfg.staffRoleId, cfg.ticketManagerRoleId],
   )].filter((id): id is string => Boolean(id));
   const staffRoleId = staffRoleIds[0] || null;
 
