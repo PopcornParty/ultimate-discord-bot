@@ -294,17 +294,17 @@ else {
         const rankNames = asArray(body.rankNames).map(v => String(v || '').trim().slice(0, 60));
         const rankRoleIds = asArray(body.rankRoleIds).map(v => String(v || '').trim());
         const ranks = rankNames.map((name, position) => ({ name, roleId: rankRoleIds[position] || '', position })).filter(rank => rank.name || rank.roleId);
-        const validRanks = ranks.length <= 20 && ranks.every(rank => rank.name && /^\\d{17,20}$/.test(rank.roleId)) && new Set(ranks.map(rank => rank.roleId)).size === ranks.length;
+        const validRanks = ranks.length <= 20 && ranks.every(rank => rank.name && /^\d{17,20}$/.test(rank.roleId)) && new Set(ranks.map(rank => rank.roleId)).size === ranks.length;
         if (!validRanks)
             return res.status(400).send('Check the staff rank list: every row needs a name and a different Discord role, with no more than 20 ranks.');
         const roleId = key => String(body[key] || '').trim() || null;
         const channelId = key => String(body[key] || '').trim() || null;
         for (const key of ['highStaffRoleId', 'staffRoleId', 'spawnerRoleId', 'ticketManagerRoleId']) {
-            if (roleId(key) && !/^\\d{17,20}$/.test(roleId(key)))
+            if (roleId(key) && !/^\d{17,20}$/.test(roleId(key)))
                 return res.status(400).send('Invalid role selection.');
         }
         for (const key of ['welcomeChannelId', 'staffLogChannelId', 'staffCheckChannelId']) {
-            if (channelId(key) && !/^\\d{17,20}$/.test(channelId(key)))
+            if (channelId(key) && !/^\d{17,20}$/.test(channelId(key)))
                 return res.status(400).send('Invalid channel selection.');
         }
         const welcomeEmbed = JSON.stringify({
