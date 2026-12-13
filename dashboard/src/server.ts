@@ -388,7 +388,7 @@ app.get('/owner', ensureAuth, async (req: any, res) => {
   res.render('owner', { user: req.user, guilds, totalGuilds, uptime: process.uptime() });
 });
 
-const PORT = Number(process.env.SERVER_PORT || process.env.DASHBOARD_PORT || 3000);
+const PORT = Number(process.env.SERVER_PORT || process.env.PORT || process.env.DASHBOARD_PORT || 3000);
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Lighting Bot dashboard listening on port ${PORT}`);
 });
