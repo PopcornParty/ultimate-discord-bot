@@ -12,7 +12,7 @@ dotenv.config();
 const dataDirectory = path.resolve(process.cwd(), 'data');
 const persistentDatabasePath = path.join(dataDirectory, 'lightingbot.db');
 const configuredDatabaseUrl = process.env.DATABASE_URL?.trim();
-const isSqliteUrl = Boolean(configuredDatabaseUrl?.startsWith('file:'));
+const isSqliteUrl = Boolean(configuredDatabaseUrl?.startsWith('file:') && configuredDatabaseUrl.slice('file:'.length).split('?')[0]);
 const configuredSqlitePath = isSqliteUrl
   ? configuredDatabaseUrl!.slice('file:'.length).split('?')[0]
   : '';
