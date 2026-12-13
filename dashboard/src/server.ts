@@ -117,9 +117,13 @@ app.get('/dashboard/:guildId/applications', ensureGuildAccess, async (req: any, 
 });
 
 
-async function discordBotRequest(route: string, method: string, body: any) {
+async function discordBotRequest(route: string, method: string, body?: any) {
   if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN is not configured on the dashboard host.');
-  const response = await fetch(`https://discord.com/api/v10${route}`, { method, headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await fetch(`https://discord.com/api/v10${route}`, {
+    method,
+    headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
   if (!response.ok) throw new Error(`Discord API ${response.status}: ${await response.text()}`);
   return response.json();
 }
@@ -280,8 +284,29 @@ app.get('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) =>
   const guild = await prisma.guild.findUnique({ where: { id: guildId } });
   const settings = await prisma.guildSettings.findUnique({ where: { guildId } });
   let welcome: any = {};
+  let dashboardConfig: any = {};
+  let ranks: any[] = [];
+  let roles: any[] = [];
+  let channels: any[] = [];
+  let discordError: string | null = null;
   try { welcome = JSON.parse(settings?.welcomeEmbed || '{}'); } catch {}
-  res.render('staff', { user: req.user, guildId, guild, settings, welcome, saved: req.query.saved === '1' });
+  try { dashboardConfig = JSON.parse(guild?.dashboardConfig || '{}'); } catch {}
+  try {
+    const [roleData, channelData] = await Promise.all([
+      discordBotRequest(`/guilds/${guildId}/roles`, 'GET'),
+      discordBotRequest(`/guilds/${guildId}/channels`, 'GET'),
+    ]);
+    roles = Array.isArray(roleData) ? roleData.filter((r: any) => !r.managed && r.name !== '@everyone').sort((a: any,b: any) => b.position-a.position) : [];
+    channels = Array.isArray(channelData) ? channelData.filter((c: any) => [0,4].includes(c.type)).sort((a: any,b: any) => (a.type-b.type) || a.position-b.position) : [];
+  } catch (error: any) {
+    discordError = error?.message || 'Could not load Discord roles and channels.';
+    console.error('Dashboard could not load guild roles/channels:', error);
+  }
+  try {
+    const parsed = JSON.parse(settings?.staffHierarchy || '[]');
+    ranks = Array.isArray(parsed) ? parsed.sort((a: any,b: any) => Number(a.position)-Number(b.position)) : [];
+  } catch {}
+  res.render('staff', { user: req.user, guildId, guild, settings, welcome, dashboardConfig, ranks, roles, channels, discordError, saved: req.query.saved === '1' });
 });
 
 app.post('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) => {
