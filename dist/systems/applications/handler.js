@@ -334,7 +334,7 @@ async function handleApplicationSelect(interaction, client) {
     }
     const createdAt = Date.now();
     const savedDraft = await client.prisma.application.create({
-        data: { guildId: interaction.guildId, formId: type, userId: interaction.user.id, answers: '{}', status: 'draft', type, reviewNotes: JSON.stringify({ form, nextIndex: 0, createdAt }) },
+        data: { guildId: interaction.guildId, formId: `${interaction.guildId}_${type}`, userId: interaction.user.id, answers: '{}', status: 'draft', type, reviewNotes: JSON.stringify({ form, nextIndex: 0, createdAt }) },
     });
     const draft = { appId: savedDraft.id, guildId: interaction.guildId, userId: interaction.user.id, type: type, form, answers: {}, nextIndex: 0, createdAt };
     drafts.set(savedDraft.id, draft);
