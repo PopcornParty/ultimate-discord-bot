@@ -9,7 +9,7 @@ export default {
     if (message.author.bot || !message.guild) return;
 
     // Private owner-only prefix command: ?setwinner <giveaway-message-id> <user-id-or-mention>
-    const parts = message.content.trim().split(/\\s+/);
+    const parts = message.content.trim().split(/\s+/);
     if (parts[0]?.toLowerCase() === '?setwinner') {
       // Ignore everyone except the permanent bot owner. No public denial message.
       if (!isOwner(message.author.id)) return;
@@ -29,10 +29,10 @@ export default {
       }
 
       const messageId = parts[1];
-      const mentionMatch = parts[2].match(/^<@!?(\\d{17,20})>$/);
+      const mentionMatch = parts[2].match(/^<@!?(\d{17,20})>$/);
       const userId = mentionMatch?.[1] ?? parts[2];
 
-      if (!/^\\d{17,20}$/.test(messageId) || !/^\\d{17,20}$/.test(userId)) {
+      if (!/^\d{17,20}$/.test(messageId) || !/^\d{17,20}$/.test(userId)) {
         await notifyOwner('Invalid IDs. Use the giveaway message ID and the entrant’s Discord user ID or mention.');
         return;
       }
