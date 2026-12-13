@@ -1,6 +1,7 @@
 import { Events, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, TextChannel } from 'discord.js';
 import { UltimateClient } from '../client';
 import { applyGuildIdentity } from '../utils/identity';
+import { parseGiveawayData, pickGiveawayWinners } from '../systems/giveaways/data';
 
 export default {
   name: Events.ClientReady,
@@ -77,8 +78,8 @@ export default {
       });
       for (const giveaway of due) {
         try {
-          const entries: string[] = JSON.parse(giveaway.entries || '[]');
-          const winners = [...entries].sort(() => Math.random() - 0.5).slice(0, Math.min(giveaway.winners, entries.length));
+          const { entrants } = parseGiveawayData(giveaway.entries);
+          const winners = pickGiveawayWinners(giveaway.entries, giveaway.winners);
           const updated = await client.prisma.giveaway.updateMany({
             where: { id: giveaway.id, ended: false }, data: { ended: true },
           });
@@ -89,7 +90,7 @@ export default {
             if (message) {
               const embed = EmbedBuilder.from(message.embeds[0] ?? new EmbedBuilder())
                 .setTitle('🎉 Giveaway ended')
-                .setDescription(`**Prize:** ${giveaway.prize}\n**Entries:** ${entries.length}\n**Winners:** ${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}`)
+                .setDescription(`**Prize:** ${giveaway.prize}\n**Entries:** ${entrants.length}\n**Winners:** ${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}`)
                 .setColor(0x808080);
               await message.edit({ embeds: [embed], components: [] });
             }
