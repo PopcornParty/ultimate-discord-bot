@@ -9,6 +9,9 @@ const discord_js_1 = require("discord.js");
 const constants_1 = require("../../constants");
 const config_1 = require("./config");
 const DASH_RED = 0xe34b4b;
+function dashboardSectionMenu() {
+    return new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.StringSelectMenuBuilder().setCustomId('dash_section').setPlaceholder('⚙️ All dashboard sections').addOptions({ label: 'Welcome & Goodbye', value: 'welcome', emoji: '👋' }, { label: 'Moderation', value: 'moderation', emoji: '🛡️' }, { label: 'Staff Management', value: 'staff', emoji: '👥' }, { label: 'Staff Rank Hierarchy', value: 'staff_hierarchy', emoji: '🏅' }, { label: 'Ticket Categories', value: 'categories', emoji: '🎟️' }, { label: 'Application Form Builder', value: 'forms', emoji: '📝' }, { label: 'Spawner Team Access', value: 'spawner', emoji: '🧰' }, { label: 'Application Review Roles', value: 'appreview', emoji: '🔎' }));
+}
 function canManageDashboard(interaction) {
     return (0, constants_1.isOwner)(interaction.user.id) || Boolean(interaction.memberPermissions?.has(discord_js_1.PermissionFlagsBits.ManageGuild));
 }
@@ -31,7 +34,7 @@ async function handleDashboardButton(interaction, client) {
             .addFields({ name: 'Staff', value: cfg.staffRoleId ? `<@&${cfg.staffRoleId}>` : 'Not set', inline: true }, { name: 'Spawner Team', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not set', inline: true }, { name: 'Ticket Manager', value: cfg.ticketManagerRoleId ? `<@&${cfg.ticketManagerRoleId}>` : 'Not set', inline: true }, { name: 'App Review Channel', value: cfg.appReviewChannelId ? `<#${cfg.appReviewChannelId}>` : 'Not set', inline: true }, { name: 'Ticket Log', value: cfg.ticketLogChannelId ? `<#${cfg.ticketLogChannelId}>` : 'Not set', inline: true }, { name: 'Ticket categories', value: String(cfg.ticketCategories?.length || 0), inline: true }, { name: 'Enabled application forms', value: String(Object.values(cfg.appForms || {}).filter(form => form.enabled).length), inline: true })
             .setFooter({ text: 'Configuration is saved per server' })
             .setTimestamp();
-        await interaction.reply({ embeds: [embed], components: [dashboardNav()], ephemeral: true });
+        await interaction.reply({ embeds: [embed], components: [dashboardNav(), dashboardSectionMenu()], ephemeral: true });
         return;
     }
     if (action === 'roles' || action === 'staffroles') {
@@ -50,7 +53,7 @@ async function handleDashboardButton(interaction, client) {
         const embed = new discord_js_1.EmbedBuilder().setColor(DASH_RED).setTitle('🔄 Dashboard refreshed')
             .setDescription('Latest saved configuration for this server.')
             .addFields({ name: 'Staff role', value: cfg.staffRoleId || settings?.staffRoleId ? `<@&${cfg.staffRoleId || settings?.staffRoleId}>` : 'Not set', inline: true }, { name: 'Spawner Team', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not set', inline: true }, { name: 'Ticket Manager', value: cfg.ticketManagerRoleId ? `<@&${cfg.ticketManagerRoleId}>` : 'Not set', inline: true }, { name: 'Welcome channel', value: guild?.welcomeChannelId ? `<#${guild.welcomeChannelId}>` : 'Not set', inline: true }, { name: 'Moderation log', value: guild?.modLogChannelId ? `<#${guild.modLogChannelId}>` : 'Not set', inline: true }, { name: 'Staff log', value: settings?.staffLogChannelId ? `<#${settings.staffLogChannelId}>` : 'Not set', inline: true }, { name: 'Ticket categories', value: String(cfg.ticketCategories?.length || 0), inline: true }, { name: 'Enabled application forms', value: String(Object.values(cfg.appForms || {}).filter(form => form.enabled).length), inline: true }).setFooter({ text: 'Saved separately for this Discord server' }).setTimestamp();
-        await interaction.update({ embeds: [embed], components: [dashboardNav()] });
+        await interaction.update({ embeds: [embed], components: [dashboardNav(), dashboardSectionMenu()] });
         return;
     }
     if (action === 'welcome') {
