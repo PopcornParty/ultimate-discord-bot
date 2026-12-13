@@ -14,7 +14,7 @@ import {
 } from 'discord.js';
 import { UltimateClient } from '../../client';
 import { isOwner } from '../../constants';
-import { getDashboardConfig } from '../dashboard/config';
+import { getDashboardConfig, saveDashboardConfig } from '../dashboard/config';
 
 function ticketControls(ticketId: string) {
   const primary = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -70,23 +70,46 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
   }
 
   const guild = interaction.guild!;
-  const guildRecord = await client.prisma.guild.findUnique({ where: { id: guildId } });
-  let parentId: string | null = category.categoryChannelId || guildRecord?.ticketCategoryId || null;
+  // The legacy guild.ticketCategoryId setting is retained for existing servers; new ticket types now use their own saved categoryChannelId.
+  let parentId: string | null = category.categoryChannelId || null;
   if (parentId) {
-    const cat = await guild.channels.fetch(parentId).catch(() => null);
-    if (!cat || cat.type !== ChannelType.GuildCategory) parentId = null;
+    const existingCategory = await guild.channels.fetch(parentId).catch(() => null);
+    if (!existingCategory || existingCategory.type !== ChannelType.GuildCategory) parentId = null;
   }
 
-  const staffRoleId = category.special === 'spawner' ? cfg.spawnerRoleId : (category.staffRoleId || cfg.staffRoleId || cfg.ticketManagerRoleId);
+  // Keep each ticket type in its own Discord category.
+  if (!parentId) {
+    const categorySlug = category.name.toLowerCase().normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 85) || categoryId;
+    const createdCategory = await guild.channels.create({
+      name: `tickets-${categorySlug}`.slice(0, 100),
+      type: ChannelType.GuildCategory,
+    });
+    parentId = createdCategory.id;
+    category.categoryChannelId = parentId;
+    await saveDashboardConfig(client, guildId, cfg);
+  }
+
+  const legacyStaffRoleId = category.staffRoleId || cfg.staffRoleId || cfg.ticketManagerRoleId;
+  const staffRoleIds = [...new Set(
+    category.special === 'spawner'
+      ? [cfg.spawnerRoleId]
+      : [legacyStaffRoleId, category.staffRoleId, cfg.staffRoleId, cfg.ticketManagerRoleId],
+  )].filter((id): id is string => Boolean(id));
+  const staffRoleId = staffRoleIds[0] || null;
 
   const overwrites: any[] = [
     { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
     { id: userId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
-    { id: client.user!.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageChannels] },
+    { id: client.user!.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] },
+    ...staffRoleIds.map(id => ({
+      id,
+      allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
+    })),
   ];
-  if (staffRoleId) {
-    overwrites.push({ id: staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
-  }
 
   const channelName = `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now().toString().slice(-4)}`;
   const channel = await guild.channels.create({
@@ -106,8 +129,13 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
     .setColor(0xff0000)
     .setTimestamp();
 
-  const ping = staffRoleId ? `<@&${staffRoleId}>` : '';
-  await channel.send({ content: `${interaction.user} ${ping}`, embeds: [embed], components: ticketControls(ticket.id) });
+  const staffPings = staffRoleIds.map(id => `<@&${id}>`).join(' ');
+  await channel.send({
+    content: [interaction.user.toString(), staffPings].filter(Boolean).join(' '),
+    embeds: [embed],
+    components: ticketControls(ticket.id),
+    allowedMentions: { users: [userId], roles: staffRoleIds },
+  });
   await interaction.reply({ content: `Ticket created: ${channel}`, ephemeral: true });
 
   if (cfg.ticketLogChannelId) {
