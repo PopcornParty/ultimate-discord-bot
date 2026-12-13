@@ -75,7 +75,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       )
       .setFooter({ text: 'Configuration is saved per server' })
       .setTimestamp();
-    await interaction.reply({ embeds: [embed], components: [dashboardNav()], ephemeral: true });
+    await interaction.reply({ embeds: [embed], components: [dashboardNav(), dashboardSectionMenu()], ephemeral: true });
     return;
   }
 
