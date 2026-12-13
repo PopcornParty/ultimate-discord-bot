@@ -538,7 +538,6 @@ export async function handleDashboardRoleSelect(interaction: any, client: Ultima
     category.staffRoleId = roleId;
   }
   else if (id === 'dash_rank_role') {
-    const roleId = roleId;
     let ranks: { name: string; roleId: string; position: number }[] = [];
     const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId! } });
     try { ranks = JSON.parse(settings?.staffHierarchy || '[]'); } catch { ranks = []; }
