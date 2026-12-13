@@ -4,6 +4,7 @@
   "description": "Ultimate all-in-one Discord management bot with advanced tickets, applications, moderation, and web dashboard",
   "main": "dist/index.js",
   "scripts": {
+    "postinstall": "prisma generate",
     "build": "tsc",
     "start": "node dist/index.js",
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
