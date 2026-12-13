@@ -28,7 +28,7 @@ export function getStaffRanks(raw: string | null | undefined): StaffRank[] {
     return parsed
       .filter((rank): rank is StaffRank => Boolean(
         rank && typeof rank.name === 'string' && rank.name.trim()
-        && typeof rank.roleId === 'string' && /^\\d{17,20}$/.test(rank.roleId)
+        && typeof rank.roleId === 'string' && /^\d{17,20}$/.test(rank.roleId)
         && Number.isFinite(Number(rank.position))
       ))
       .sort((a, b) => Number(a.position) - Number(b.position))
@@ -142,9 +142,9 @@ export async function moveStaffRank(
   const verb = direction === 'promote' ? 'promoted' : 'demoted';
   const emoji = direction === 'promote' ? '⬆️' : '⬇️';
   const movement = `${emoji} <@${interaction.user.id}> ${verb} <@${target.id}>: **${current.name}** → **${next.name}**.`;
-  await staffLog(interaction, settings.staffLogChannelId, [movement, message ? `**Message:** ${message}` : ''].filter(Boolean).join('\\n'));
+  await staffLog(interaction, settings.staffLogChannelId, [movement, message ? `**Message:** ${message}` : ''].filter(Boolean).join('\n'));
   await interaction.reply({
-    content: `${direction === 'promote' ? 'Promoted' : 'Demoted'} <@${target.id}>: **${current.name}** → **${next.name}**.${message ? `\\n**Message:** ${message}` : ''}`,
+    content: `${direction === 'promote' ? 'Promoted' : 'Demoted'} <@${target.id}>: **${current.name}** → **${next.name}**.${message ? `\n**Message:** ${message}` : ''}`,
     ephemeral: true,
     allowedMentions: { users: [target.id] },
   });
