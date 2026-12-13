@@ -79,7 +79,7 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
   // Keep each ticket type in its own Discord category.
   if (!parentId) {
     const categorySlug = category.name.toLowerCase().normalize('NFKD')
-      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')
       .slice(0, 85) || categoryId;
