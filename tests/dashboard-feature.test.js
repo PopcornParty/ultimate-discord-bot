@@ -14,7 +14,7 @@ check(ticket.includes('staffRoleId') && ticket.includes('type'), 'tickets persis
 check(ticket.includes('closedAt') && ticket.includes('closedBy') && ticket.includes('reopenedBy') && ticket.includes('deletedBy'), 'ticket lifecycle metadata is persisted');
 check(app.includes('type') && app.includes('reviewedBy') && app.includes('reviewedAt') && app.includes('moreInfo'), 'application review state is persisted');
 const dash = read('src/systems/dashboard/handler.ts');
-check(dash.includes('if (!isOwner(interaction.user.id)) return deny(interaction);'), 'dashboard button, select and modal handlers enforce owner access');
+check(dash.includes('function canManageDashboard(interaction: any)') && dash.includes('PermissionFlagsBits.ManageGuild'), 'dashboard button, select and modal handlers enforce Manage Server or owner access');
 check(dash.includes('dash_set_spawner') && dash.includes('cfg.spawnerRoleId = roleId'), 'Spawner Team role can be configured per server');
 check(dash.includes('dash_category_staff') && dash.includes('dash_set_category_role_') && dash.includes('category.staffRoleId = roleId'), 'custom ticket categories can be assigned individual staff roles');
 check(read('src/events/interactionCreate.ts').includes("customId === 'dash_category_staff'"), 'category staff selector is routed to dashboard handler');
@@ -44,10 +44,10 @@ check(applications.includes("status: 'draft'") && applications.includes('reviewN
 check(applications.includes("where: { id: token }") && applications.includes("status === 'draft'") && applications.includes("reviewNotes || '{}'"), 'unfinished applications can be restored after a bot restart');
 check(applications.includes("status: 'pending', reviewNotes: null"), 'completed draft is promoted to pending without duplicating the application');
 const dashboardCommand = read('src/commands/dashboard/dashboard.ts');
-check(dashboardCommand.includes('CONTROL CENTRE') && dashboardCommand.includes('Server setup') && dashboardCommand.includes('Ticket categories'), 'dashboard home shows a setup progress summary and live configuration status');
-check(dashboardCommand.includes('More settings and tools') && dashboardCommand.includes('Application Form Builder'), 'dashboard home exposes clear navigation to advanced settings');
-check(dash.includes('function dashboardNav()') && dash.includes('Server setup overview'), 'dashboard panels include consistent navigation and a dedicated overview');
-check(dash.includes('Role management') && dash.includes('Application review settings') && dash.includes('Ticket logs & transcripts'), 'dashboard settings panels explain their purpose and show current assignments');
+check(dashboardCommand.includes('CONTROL PANEL') && dashboardCommand.includes('Setup progress') && dashboardCommand.includes('Ticket categories'), 'dashboard home shows a setup progress summary and live configuration status');
+check(dashboardCommand.includes('All dashboard sections') && dashboardCommand.includes('Application Form Builder') && dashboardCommand.includes('Welcome & Goodbye'), 'dashboard home exposes clear navigation to advanced settings');
+check(dash.includes('function dashboardNav()') && dash.includes('Server setup overview') && dash.includes("action === 'refresh'"), 'dashboard panels include consistent navigation, refresh and a dedicated overview');
+check(dash.includes('Role management') && dash.includes('Application review settings') && dash.includes('Logging & transcripts') && dash.includes('Welcome & goodbye') && dash.includes('Staff management'), 'dashboard settings panels explain their purpose and show current assignments');
 check(dash.includes('Select a question below to edit') && dash.includes('Configured categories'), 'form builder and ticket categories have clearer previews');
 const staffPermissions = read('src/systems/staff/permissions.ts');
 const promote = read('src/commands/moderation/promote.ts');
