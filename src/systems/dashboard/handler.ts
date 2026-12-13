@@ -21,6 +21,21 @@ import { getDashboardConfig, saveDashboardConfig } from './config';
 
 const DASH_RED = 0xe34b4b;
 
+function dashboardSectionMenu() {
+  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder().setCustomId('dash_section').setPlaceholder('⚙️ All dashboard sections').addOptions(
+      { label: 'Welcome & Goodbye', value: 'welcome', emoji: '👋' },
+      { label: 'Moderation', value: 'moderation', emoji: '🛡️' },
+      { label: 'Staff Management', value: 'staff', emoji: '👥' },
+      { label: 'Staff Rank Hierarchy', value: 'staff_hierarchy', emoji: '🏅' },
+      { label: 'Ticket Categories', value: 'categories', emoji: '🎟️' },
+      { label: 'Application Form Builder', value: 'forms', emoji: '📝' },
+      { label: 'Spawner Team Access', value: 'spawner', emoji: '🧰' },
+      { label: 'Application Review Roles', value: 'appreview', emoji: '🔎' },
+    ),
+  );
+}
+
 function canManageDashboard(interaction: any): boolean {
   return isOwner(interaction.user.id) || Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild));
 }
@@ -60,7 +75,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       )
       .setFooter({ text: 'Configuration is saved per server' })
       .setTimestamp();
-    await interaction.reply({ embeds: [embed], components: [dashboardNav()], ephemeral: true });
+    await interaction.reply({ embeds: [embed], components: [dashboardNav(), dashboardSectionMenu()], ephemeral: true });
     return;
   }
 
@@ -100,7 +115,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
         { name: 'Ticket categories', value: String(cfg.ticketCategories?.length || 0), inline: true },
         { name: 'Enabled application forms', value: String(Object.values(cfg.appForms || {}).filter(form => form.enabled).length), inline: true },
       ).setFooter({ text: 'Saved separately for this Discord server' }).setTimestamp();
-    await interaction.update({ embeds: [embed], components: [dashboardNav()] });
+    await interaction.update({ embeds: [embed], components: [dashboardNav(), dashboardSectionMenu()] });
     return;
   }
 
