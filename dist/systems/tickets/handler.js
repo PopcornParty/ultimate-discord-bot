@@ -23,9 +23,11 @@ function hasTicketStaffAccess(interaction, ticket, cfg) {
             return false;
         return Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId);
     };
-    if (ticket.type === 'spawner')
-        return hasRole(cfg.spawnerRoleId);
-    return hasRole(ticket.staffRoleId) || hasRole(cfg.staffRoleId) || hasRole(cfg.ticketManagerRoleId);
+    // Both core teams can access every ticket type, including spawner tickets.
+    return hasRole(ticket.staffRoleId)
+        || hasRole(cfg.staffRoleId)
+        || hasRole(cfg.spawnerRoleId)
+        || hasRole(cfg.ticketManagerRoleId);
 }
 function closedControls(ticketId) {
     return new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder().setCustomId(`ticket_reopen_${ticketId}`).setLabel('Reopen').setStyle(discord_js_1.ButtonStyle.Success), new discord_js_1.ButtonBuilder().setCustomId(`ticket_delete_${ticketId}`).setLabel('Delete').setStyle(discord_js_1.ButtonStyle.Danger));
@@ -66,10 +68,14 @@ async function handleTicketSelect(interaction, client) {
         category.categoryChannelId = parentId;
         await (0, config_1.saveDashboardConfig)(client, guildId, cfg);
     }
-    const legacyStaffRoleId = category.staffRoleId || cfg.staffRoleId || cfg.ticketManagerRoleId;
-    const staffRoleIds = [...new Set(category.special === 'spawner'
-            ? [cfg.spawnerRoleId]
-            : [legacyStaffRoleId, category.staffRoleId, cfg.staffRoleId, cfg.ticketManagerRoleId])].filter((id) => Boolean(id));
+    // Always grant and notify both core teams for every ticket type.
+    // Keep category-specific staff and ticket-manager roles as additional access.
+    const staffRoleIds = [...new Set([
+            cfg.staffRoleId,
+            cfg.spawnerRoleId,
+            cfg.ticketManagerRoleId,
+            category.staffRoleId,
+        ])].filter((id) => Boolean(id));
     const staffRoleId = staffRoleIds[0] || null;
     const overwrites = [
         { id: guild.roles.everyone.id, deny: [discord_js_1.PermissionFlagsBits.ViewChannel] },
