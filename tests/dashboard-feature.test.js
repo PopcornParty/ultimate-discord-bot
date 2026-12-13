@@ -56,7 +56,14 @@ check(promote.includes(".setName('message')") && demote.includes(".setName('mess
 check(staffPermissions.includes('target.manageable') && staffPermissions.includes('actorIndex <= currentIndex'), 'staff movement checks bot hierarchy and prevents changing equal or senior ranks');
 check(staffPermissions.includes('Rolling back incomplete staff hierarchy change'), 'failed rank changes roll back the newly added role');
 check(staffPermissions.includes('settings.staffLogChannelId') && staffPermissions.includes('**Message:**'), 'staff movements and custom messages are sent to the configured log channel');
-check(read('dashboard/views/staff.ejs').includes('Staff Movements channel ID'), 'dashboard labels the staff movement announcement channel clearly');
+const staffView = read('dashboard/views/staff.ejs');
+const dashboardServer = read('dashboard/src/server.ts');
+check(staffView.includes('name="staffLogChannelId"') && staffView.includes('Staff Movements channel'), 'dashboard provides a real Staff Movements channel selector');
+check(staffView.includes('name="rankNames"') && staffView.includes('name="rankRoleIds"') && staffView.includes('add-rank'), 'dashboard provides editable ordered staff rank rows');
+check(staffView.includes('name="spawnerRoleId"') && staffView.includes('name="ticketManagerRoleId"'), 'dashboard exposes Spawner Team and Ticket Manager role selectors');
+check(dashboardServer.includes('/guilds/${guildId}/roles') && dashboardServer.includes('/guilds/${guildId}/channels'), 'dashboard loads live Discord roles and channels for dropdowns');
+check(dashboardServer.includes('dashboardConfig.ticketManagerRoleId = roleId') && dashboardServer.includes('staffHierarchy: JSON.stringify(ranks)'), 'dashboard saves ticket team roles and staff hierarchy to the correct configuration stores');
+check(read('dashboard/dist/server.js').includes("app.get('/dashboard/:guildId/staff'") && read('dashboard/dist/server.js').includes("app.post('/dashboard/:guildId/staff'"), 'production dashboard build includes the staff configuration routes');
 check(read('src/client.ts').includes("'roles', 'staff'"), 'staff management commands are included in the command loader');
 check(read('src/commands/staff/addstaff.ts').includes('saveDashboardConfig') && read('src/commands/staff/stafflist.ts').includes('getStaffRanks'), 'staff setup and staff list commands are functional');
 check(tickets.includes('interaction.deferReply({ ephemeral: true })') && tickets.includes('Ticket staff roles are not configured'), 'ticket creation responds safely and refuses to create inaccessible tickets');

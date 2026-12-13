@@ -19,5 +19,6 @@ jobs:
         env:
           DATABASE_URL: file:./ci.db
       - run: npm run build
+      - run: npx tsc -p dashboard/tsconfig.json
       - run: npm test
       - run: node tests/dashboard-feature.test.js

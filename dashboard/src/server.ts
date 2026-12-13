@@ -117,9 +117,13 @@ app.get('/dashboard/:guildId/applications', ensureGuildAccess, async (req: any, 
 });
 
 
-async function discordBotRequest(route: string, method: string, body: any) {
+async function discordBotRequest(route: string, method: string, body?: any) {
   if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN is not configured on the dashboard host.');
-  const response = await fetch(`https://discord.com/api/v10${route}`, { method, headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await fetch(`https://discord.com/api/v10${route}`, {
+    method,
+    headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
   if (!response.ok) throw new Error(`Discord API ${response.status}: ${await response.text()}`);
   return response.json();
 }
@@ -280,8 +284,33 @@ app.get('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) =>
   const guild = await prisma.guild.findUnique({ where: { id: guildId } });
   const settings = await prisma.guildSettings.findUnique({ where: { guildId } });
   let welcome: any = {};
+  let dashboardConfig: any = {};
+  let ranks: any[] = [];
+  let roles: any[] = [];
+  let channels: any[] = [];
+  let discordError: string | null = null;
   try { welcome = JSON.parse(settings?.welcomeEmbed || '{}'); } catch {}
-  res.render('staff', { user: req.user, guildId, guild, settings, welcome, saved: req.query.saved === '1' });
+  try { dashboardConfig = JSON.parse(guild?.dashboardConfig || '{}'); } catch {}
+  try {
+    const [roleData, channelData] = await Promise.all([
+      discordBotRequest(`/guilds/${guildId}/roles`, 'GET'),
+      discordBotRequest(`/guilds/${guildId}/channels`, 'GET'),
+    ]);
+    roles = Array.isArray(roleData) ? roleData.filter((r: any) => !r.managed && r.name !== '@everyone').sort((a: any,b: any) => b.position-a.position) : [];
+    channels = Array.isArray(channelData) ? channelData.filter((c: any) => [0,4].includes(c.type)).sort((a: any,b: any) => (a.type-b.type) || a.position-b.position) : [];
+  } catch (error: any) {
+    discordError = error?.message || 'Could not load Discord roles and channels.';
+    console.error('Dashboard could not load guild roles/channels:', error);
+  }
+  try {
+    const parsed = JSON.parse(settings?.staffHierarchy || '[]');
+    ranks = Array.isArray(parsed) ? parsed.sort((a: any,b: any) => Number(a.position)-Number(b.position)) : [];
+  } catch {}
+  const savedRoleIds = [settings?.highStaffRoleId, settings?.staffRoleId, dashboardConfig.spawnerRoleId, dashboardConfig.ticketManagerRoleId, ...ranks.map((rank: any) => rank.roleId)].filter(Boolean);
+  for (const id of savedRoleIds) if (!roles.some((role: any) => role.id === id)) roles.push({ id, name: `Saved role · ${id}`, managed: false, position: -1 });
+  const savedChannelIds = [guild?.welcomeChannelId, settings?.staffLogChannelId, settings?.staffCheckChannelId].filter(Boolean);
+  for (const id of savedChannelIds) if (!channels.some((channel: any) => channel.id === id)) channels.push({ id, name: `Saved channel · ${id}`, type: 0, position: -1 });
+  res.render('staff', { user: req.user, guildId, guild, settings, welcome, dashboardConfig, ranks, roles, channels, discordError, saved: req.query.saved === '1' });
 });
 
 app.post('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) => {
@@ -291,43 +320,59 @@ app.post('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) =
     const n = Number.parseInt(value, 10);
     return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
   };
+  const asArray = (value: any) => Array.isArray(value) ? value : value === undefined ? [] : [value];
+  const rankNames = asArray(body.rankNames).map((v: any) => String(v || '').trim().slice(0, 60));
+  const rankRoleIds = asArray(body.rankRoleIds).map((v: any) => String(v || '').trim());
+  const ranks = rankNames.map((name: string, position: number) => ({ name, roleId: rankRoleIds[position] || '', position })).filter((rank: any) => rank.name || rank.roleId);
+  const validRanks = ranks.length <= 20 && ranks.every((rank: any) => rank.name && /^\d{17,20}$/.test(rank.roleId)) && new Set(ranks.map((rank: any) => rank.roleId)).size === ranks.length;
+  if (!validRanks) return res.status(400).send('Check the staff rank list: every row needs a name and a different Discord role, with no more than 20 ranks.');
+  const roleId = (key: string) => String(body[key] || '').trim() || null;
+  const channelId = (key: string) => String(body[key] || '').trim() || null;
+  for (const key of ['highStaffRoleId', 'staffRoleId', 'spawnerRoleId', 'ticketManagerRoleId']) {
+    if (roleId(key) && !/^\d{17,20}$/.test(roleId(key)!)) return res.status(400).send('Invalid role selection.');
+  }
+  for (const key of ['welcomeChannelId', 'staffLogChannelId', 'staffCheckChannelId']) {
+    if (channelId(key) && !/^\d{17,20}$/.test(channelId(key)!)) return res.status(400).send('Invalid channel selection.');
+  }
   const welcomeEmbed = JSON.stringify({
     title: String(body.welcomeTitle || '').slice(0, 256),
     description: String(body.welcomeDescription || '').slice(0, 4000),
     color: /^#[0-9a-fA-F]{6}$/.test(body.welcomeColor || '') ? body.welcomeColor : '#e53935',
   });
+  const existingGuild = await prisma.guild.findUnique({ where: { id: guildId } });
+  let dashboardConfig: any = {};
+  try { dashboardConfig = JSON.parse(existingGuild?.dashboardConfig || '{}'); } catch {}
+  dashboardConfig.staffRoleId = roleId('staffRoleId');
+  dashboardConfig.spawnerRoleId = roleId('spawnerRoleId');
+  dashboardConfig.ticketManagerRoleId = roleId('ticketManagerRoleId');
   await prisma.guild.upsert({
     where: { id: guildId },
-    update: { welcomeChannelId: String(body.welcomeChannelId || '').trim() || null },
-    create: { id: guildId, name: 'Unknown', welcomeChannelId: String(body.welcomeChannelId || '').trim() || null },
+    update: { welcomeChannelId: channelId('welcomeChannelId'), dashboardConfig: JSON.stringify(dashboardConfig) },
+    create: { id: guildId, name: 'Unknown', welcomeChannelId: channelId('welcomeChannelId'), dashboardConfig: JSON.stringify(dashboardConfig) },
   });
   await prisma.guildSettings.upsert({
     where: { guildId },
     update: {
       welcomeMessage: String(body.welcomeMessage || '').slice(0, 2000),
       welcomeEmbed,
-      staffHierarchy: JSON.stringify(String(body.staffHierarchy || '').split('\n').map((line: string, position: number) => { const [name, roleId] = line.split('|').map(v => v.trim()); return { name, roleId, position }; }).filter((rank: any) => rank.name && /^\d{17,20}$/.test(rank.roleId)).slice(0,20)),
-      highStaffRoleId: String(body.highStaffRoleId || '').trim() || null,
-      staffRoleId: String(body.staffRoleId || '').trim() || null,
-      promotionRoleId: String(body.promotionRoleId || '').trim() || null,
-      demotionRoleId: String(body.demotionRoleId || '').trim() || null,
-      staffLogChannelId: String(body.staffLogChannelId || '').trim() || null,
-      staffCheckChannelId: String(body.staffCheckChannelId || '').trim() || null,
+      staffHierarchy: JSON.stringify(ranks),
+      highStaffRoleId: roleId('highStaffRoleId'),
+      staffRoleId: roleId('staffRoleId'),
+      staffLogChannelId: channelId('staffLogChannelId'),
+      staffCheckChannelId: channelId('staffCheckChannelId'),
       staffChecksEnabled: body.staffChecksEnabled === 'true',
       staffCheckIntervalHours: int(body.staffCheckIntervalHours, 24, 1, 720),
       staffCheckResponseMinutes: int(body.staffCheckResponseMinutes, 60, 5, 10080),
     },
     create: {
       guildId,
-      staffHierarchy: JSON.stringify(String(body.staffHierarchy || '').split('\n').map((line: string, position: number) => { const [name, roleId] = line.split('|').map(v => v.trim()); return { name, roleId, position }; }).filter((rank: any) => rank.name && /^\d{17,20}$/.test(rank.roleId)).slice(0,20)),
+      staffHierarchy: JSON.stringify(ranks),
       welcomeMessage: String(body.welcomeMessage || '').slice(0, 2000),
       welcomeEmbed,
-      highStaffRoleId: String(body.highStaffRoleId || '').trim() || null,
-      staffRoleId: String(body.staffRoleId || '').trim() || null,
-      promotionRoleId: String(body.promotionRoleId || '').trim() || null,
-      demotionRoleId: String(body.demotionRoleId || '').trim() || null,
-      staffLogChannelId: String(body.staffLogChannelId || '').trim() || null,
-      staffCheckChannelId: String(body.staffCheckChannelId || '').trim() || null,
+      highStaffRoleId: roleId('highStaffRoleId'),
+      staffRoleId: roleId('staffRoleId'),
+      staffLogChannelId: channelId('staffLogChannelId'),
+      staffCheckChannelId: channelId('staffCheckChannelId'),
       staffChecksEnabled: body.staffChecksEnabled === 'true',
       staffCheckIntervalHours: int(body.staffCheckIntervalHours, 24, 1, 720),
       staffCheckResponseMinutes: int(body.staffCheckResponseMinutes, 60, 5, 10080),

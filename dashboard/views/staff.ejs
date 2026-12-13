@@ -1,1 +1,68 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welcome & Staff</title><script src="https://cdn.tailwindcss.com"></script></head><body class="bg-zinc-950 text-white"><main class="max-w-3xl mx-auto p-5 md:p-8"><a class="text-red-400" href="/dashboard/<%= guildId %>">← Back to server</a><h1 class="text-3xl font-bold mt-4">Welcome & Staff Controls</h1><p class="text-zinc-400 mt-2 mb-6">Configure IDs by copying them from Discord with Developer Mode enabled.</p><% if(saved){%><p class="bg-emerald-900 p-3 rounded mb-4">Settings saved.</p><%}%><form method="post" class="space-y-6"><section class="bg-zinc-900 border border-zinc-800 rounded-xl p-5 space-y-3"><h2 class="text-xl font-semibold">Welcome message</h2><label class="block text-sm">Welcome channel ID<input name="welcomeChannelId" value="<%= guild.welcomeChannelId||'' %>" class="w-full mt-1 bg-zinc-800 rounded p-2"></label><label class="block text-sm">Message<textarea name="welcomeMessage" rows="3" class="w-full mt-1 bg-zinc-800 rounded p-2"><%= settings?.welcomeMessage||'Welcome {user} to {server}! You are member #{count}.' %></textarea></label><p class="text-xs text-zinc-400">Placeholders: {user}, {server}, {count}. Optional embed title/description below turns this into an embed.</p><label class="block text-sm">Embed title<input name="welcomeTitle" value="<%= welcome.title||'' %>" class="w-full mt-1 bg-zinc-800 rounded p-2"></label><label class="block text-sm">Embed description<input name="welcomeDescription" value="<%= welcome.description||'' %>" class="w-full mt-1 bg-zinc-800 rounded p-2"></label><label class="block text-sm">Embed colour (hex)<input name="welcomeColor" value="<%= welcome.color||'#e53935' %>" class="w-full mt-1 bg-zinc-800 rounded p-2"></label></section><section class="bg-zinc-900 border border-zinc-800 rounded-xl p-5 space-y-3"><h2 class="text-xl font-semibold">Staff roles & logs</h2><% [['highStaffRoleId','High Staff role ID'],['staffRoleId','Staff role ID'],['promotionRoleId','Promotion role ID'],['demotionRoleId','Demotion role ID'],['staffLogChannelId','Staff Movements channel ID']].forEach(([key,label])=>{%><label class="block text-sm"><%=label%><input name="<%=key%>" value="<%= settings?.[key]||'' %>" class="w-full mt-1 bg-zinc-800 rounded p-2"></label><%})%><p class="text-xs text-zinc-400">Only members with the configured High Staff role can run /promote, /demote and /strike. /promote and /demote accept an optional message, which is included in this channel. Three active strikes automatically remove the staff role and optionally add the demotion role.</p></section><section class="bg-zinc-900 border border-zinc-800 rounded-xl p-5 space-y-3"><h2 class="text-xl font-semibold">Staff rank hierarchy (lowest first)</h2><p class="text-xs text-zinc-400">One rank per line: Rank name | Discord role ID. The first rank is automatically given to accepted applicants. Example: Junior Helper | 123456789012345678</p><textarea name="staffHierarchy" rows="6" class="w-full bg-zinc-800 rounded p-3" placeholder="Junior Helper | ROLE_ID&#10;Helper | ROLE_ID&#10;Junior Moderator | ROLE_ID"><%= (settings?.staffHierarchy ? JSON.parse(settings.staffHierarchy) : []).sort((a,b)=>a.position-b.position).map(r=>r.name+' | '+r.roleId).join('\n') %></textarea></section><section class="bg-zinc-900 border border-zinc-800 rounded-xl p-5 space-y-3"><h2 class="text-xl font-semibold">Automatic staff activity checks</h2><label class="flex gap-2 items-center"><input type="checkbox" name="staffChecksEnabled" value="true" <%= settings?.staffChecksEnabled?'checked':'' %>> Enable automatic checks</label><label class="block text-sm">Check channel ID<input name="staffCheckChannelId" value="<%= settings?.staffCheckChannelId||'' %>" class="w-full mt-1 bg-zinc-800 rounded p-2"></label><label class="block text-sm">Ping interval (hours)<input type="number" min="1" max="720" name="staffCheckIntervalHours" value="<%= settings?.staffCheckIntervalHours||24 %>" class="w-full mt-1 bg-zinc-800 rounded p-2"></label><label class="block text-sm">Response window (minutes)<input type="number" min="5" max="10080" name="staffCheckResponseMinutes" value="<%= settings?.staffCheckResponseMinutes||60 %>" class="w-full mt-1 bg-zinc-800 rounded p-2"></label><p class="text-xs text-amber-300">Members with the configured Staff role must acknowledge each check before the response window closes. Three active strikes remove the Staff role.</p></section><button class="bg-red-600 hover:bg-red-500 rounded-lg px-5 py-3 font-semibold">Save all settings</button></form></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Welcome & Staff Controls · Lighting Bot</title><script src="https://cdn.tailwindcss.com"></script>
+<style>body{background:#09090b;color:#fafafa}.panel{background:#18181b;border:1px solid #27272a}.field{width:100%;background:#27272a;border:1px solid #3f3f46;border-radius:.55rem;padding:.7rem;color:#fff}.muted{color:#a1a1aa}label{display:block;font-size:.9rem}select.field{min-height:44px}.btn{border-radius:.55rem;padding:.7rem 1rem;font-weight:600}.rank-row{display:grid;grid-template-columns:1fr 1.3fr auto;gap:.6rem;align-items:center}@media(max-width:600px){.rank-row{grid-template-columns:1fr; border:1px solid #3f3f46;padding:.7rem;border-radius:.6rem}}</style>
+</head>
+<body><main class="max-w-4xl mx-auto p-4 sm:p-7">
+<a class="text-red-400" href="/dashboard/<%= guildId %>">← Back to server</a>
+<h1 class="text-3xl font-bold mt-4">Welcome & Staff Controls</h1>
+<p class="muted mt-2 mb-6">Choose roles and channels directly from your Discord server. Changes are saved to the bot configuration.</p>
+<% if(saved){%><p class="bg-emerald-900/60 border border-emerald-700 p-3 rounded-lg mb-4">Settings saved successfully.</p><%}%>
+<% if(discordError){%><p class="bg-amber-950 border border-amber-800 text-amber-200 p-3 rounded-lg mb-4"><%= discordError %> Check that Lighting Bot is in the server and that its token is configured on the dashboard host.</p><%}%>
+<form method="post" class="space-y-5">
+<section class="panel rounded-xl p-4 sm:p-5 space-y-3">
+<h2 class="text-xl font-semibold">Welcome message</h2>
+<label>Welcome channel<select name="welcomeChannelId" class="field mt-1"><option value="">Disabled</option><% channels.filter(c=>c.type===0).forEach(c=>{%><option value="<%=c.id%>" <%=guild?.welcomeChannelId===c.id?'selected':''%>># <%=c.name%></option><%})%></select></label>
+<label>Message<textarea name="welcomeMessage" rows="3" class="field mt-1"><%= settings?.welcomeMessage||'Welcome {user} to {server}! You are member #{count}.' %></textarea></label>
+<p class="text-xs muted">Placeholders: {user}, {server}, {count}.</p>
+<div class="grid sm:grid-cols-2 gap-3"><label>Embed title<input name="welcomeTitle" value="<%= welcome.title||'' %>" class="field mt-1"></label><label>Embed colour<input name="welcomeColor" value="<%= welcome.color||'#e53935' %>" class="field mt-1"></label></div>
+<label>Embed description<textarea name="welcomeDescription" rows="2" class="field mt-1"><%= welcome.description||'' %></textarea></label>
+</section>
+<section class="panel rounded-xl p-4 sm:p-5 space-y-4">
+<h2 class="text-xl font-semibold">Staff permissions</h2>
+<p class="text-sm muted">High Staff can use /promote and /demote. Staff is the shared team role. The Staff Movements channel receives promotion and demotion announcements.</p>
+<div class="grid sm:grid-cols-2 gap-3">
+<label>High Staff role<select name="highStaffRoleId" class="field mt-1"><option value="">Select role…</option><% roles.forEach(r=>{%><option value="<%=r.id%>" <%=settings?.highStaffRoleId===r.id?'selected':''%>><%=r.name%></option><%})%></select></label>
+<label>Staff role<select name="staffRoleId" class="field mt-1"><option value="">Select role…</option><% roles.forEach(r=>{%><option value="<%=r.id%>" <%=settings?.staffRoleId===r.id?'selected':''%>><%=r.name%></option><%})%></select></label>
+<label>Staff Movements channel<select name="staffLogChannelId" class="field mt-1"><option value="">Select channel…</option><% channels.filter(c=>c.type===0).forEach(c=>{%><option value="<%=c.id%>" <%=settings?.staffLogChannelId===c.id?'selected':''%>># <%=c.name%></option><%})%></select></label>
+<label>Staff check channel<select name="staffCheckChannelId" class="field mt-1"><option value="">Disabled</option><% channels.filter(c=>c.type===0).forEach(c=>{%><option value="<%=c.id%>" <%=settings?.staffCheckChannelId===c.id?'selected':''%>># <%=c.name%></option><%})%></select></label>
+</div>
+<div class="grid sm:grid-cols-2 gap-3">
+<label>Spawner Team role<select name="spawnerRoleId" class="field mt-1"><option value="">Not configured</option><% roles.forEach(r=>{%><option value="<%=r.id%>" <%=dashboardConfig?.spawnerRoleId===r.id?'selected':''%>><%=r.name%></option><%})%></select></label>
+<label>Ticket Manager role<select name="ticketManagerRoleId" class="field mt-1"><option value="">Not configured</option><% roles.forEach(r=>{%><option value="<%=r.id%>" <%=dashboardConfig?.ticketManagerRoleId===r.id?'selected':''%>><%=r.name%></option><%})%></select></label>
+</div>
+<p class="text-xs muted">These Staff, Spawner Team and Ticket Manager roles are all granted access to new tickets. The bot needs Manage Channels; staff hierarchy changes also need Manage Roles and the bot role above the staff roles.</p>
+</section>
+<section class="panel rounded-xl p-4 sm:p-5 space-y-3">
+<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-xl font-semibold">Staff rank hierarchy</h2><p class="text-sm muted mt-1">Add ranks from lowest to highest. /promote moves up one row; /demote moves down one row.</p></div><button type="button" id="add-rank" class="btn bg-zinc-700 hover:bg-zinc-600">+ Add rank</button></div>
+<div id="rank-list" class="space-y-2">
+<% ranks.forEach((rank,i)=>{%><div class="rank-row"><input class="field" name="rankNames" maxlength="60" required placeholder="Rank name" value="<%=rank.name%>"><select class="field" name="rankRoleIds" required><option value="">Choose Discord role…</option><% roles.forEach(r=>{%><option value="<%=r.id%>" <%=rank.roleId===r.id?'selected':''%>><%=r.name%></option><%})%></select><button type="button" class="btn bg-red-950 text-red-300 remove-rank">Remove</button></div><%})%>
+</div>
+<p class="text-xs muted">Each rank must use a different Discord role. Keep the order lowest to highest. Maximum 20 ranks.</p>
+</section>
+<section class="panel rounded-xl p-4 sm:p-5 space-y-3">
+<h2 class="text-xl font-semibold">Automatic staff activity checks</h2>
+<label class="flex gap-2 items-center"><input type="checkbox" name="staffChecksEnabled" value="true" <%=settings?.staffChecksEnabled?'checked':''%>> Enable automatic checks</label>
+<div class="grid sm:grid-cols-2 gap-3"><label>Ping interval (hours)<input type="number" min="1" max="720" name="staffCheckIntervalHours" value="<%=settings?.staffCheckIntervalHours||24%>" class="field mt-1"></label><label>Response window (minutes)<input type="number" min="5" max="10080" name="staffCheckResponseMinutes" value="<%=settings?.staffCheckResponseMinutes||60%>" class="field mt-1"></label></div>
+</section>
+<button class="btn bg-red-600 hover:bg-red-500 px-6">Save staff & ticket settings</button>
+</form>
+<script>
+const roleOptions = <%- JSON.stringify(roles.map(r=>({id:r.id,name:r.name}))) %>;
+const list=document.getElementById('rank-list');
+function bindRemove(){list.querySelectorAll('.remove-rank').forEach(b=>b.onclick=()=>b.closest('.rank-row').remove());}
+document.getElementById('add-rank').addEventListener('click',()=>{
+ if(list.children.length>=20){alert('Maximum 20 staff ranks.');return;}
+ const row=document.createElement('div');row.className='rank-row';
+ const name=document.createElement('input');name.className='field';name.name='rankNames';name.maxLength=60;name.required=true;name.placeholder='Rank name';
+ const select=document.createElement('select');select.className='field';select.name='rankRoleIds';select.required=true;
+ const empty=document.createElement('option');empty.value='';empty.textContent='Choose Discord role…';select.append(empty);
+ roleOptions.forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=r.name;select.append(o);});
+ const remove=document.createElement('button');remove.type='button';remove.className='btn bg-red-950 text-red-300 remove-rank';remove.textContent='Remove';
+ row.append(name,select,remove);list.append(row);bindRemove();
+});
+bindRemove();
+</script>
+</main></body></html>
