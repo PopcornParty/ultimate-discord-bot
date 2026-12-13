@@ -1,24 +1,14 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { UltimateClient } from '../../client';
-import { getStaffConfig, staffLog } from '../../systems/staff/permissions';
+import { moveStaffRank } from '../../systems/staff/permissions';
 
 export default {
- data: new SlashCommandBuilder().setName('demote').setDescription('Demote a staff member using this server\'s configured hierarchy').addUserOption(o=>o.setName('user').setDescription('Staff member').setRequired(true)),
- async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-  const cfg=await getStaffConfig(interaction,client); if(!cfg) return;
-  const target=await interaction.guild!.members.fetch(interaction.options.getUser('user',true).id);
-  let ranks: Array<{name:string;roleId:string;position:number}> = [];
-  try { ranks=JSON.parse(cfg.staffHierarchy || '[]'); } catch {}
-  ranks=ranks.filter(r=>r.roleId).sort((a,b)=>a.position-b.position);
-  if(ranks.length<2) return interaction.reply({content:'Configure at least two staff ranks in the dashboard first.',ephemeral:true});
-  const currentIndex=ranks.findIndex(r=>target.roles.cache.has(r.roleId));
-  if(currentIndex<0) return interaction.reply({content:'That member does not have a configured staff rank.',ephemeral:true});
-  const nextIndex=currentIndex - 1;
-  if(nextIndex<0) return interaction.reply({content:'That member is already at the lowest configured rank.',ephemeral:true});
-  const current=ranks[currentIndex], next=ranks[nextIndex];
-  await target.roles.add(next.roleId,'Staff hierarchy demotion');
-  await target.roles.remove(current.roleId,'Staff hierarchy demotion');
-  await staffLog(interaction,cfg.staffLogChannelId,`⬇️ <@${interaction.user.id}> demoted <@${target.id}>: **${current.name}** → **${next.name}**.`);
-  await interaction.reply({content:`Demoted <@${target.id}>: **${current.name}** → **${next.name}**.`,ephemeral:true});
- }
+  data: new SlashCommandBuilder()
+    .setName('demote')
+    .setDescription('Demote a staff member by one configured rank')
+    .addUserOption(o => o.setName('user').setDescription('Staff member to demote').setRequired(true))
+    .addStringOption(o => o.setName('message').setDescription('Optional message for the staff movements log').setMaxLength(500).setRequired(false)),
+  async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
+    await moveStaffRank(interaction, client, 'demote');
+  },
 };

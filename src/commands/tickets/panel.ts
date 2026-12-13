@@ -26,6 +26,10 @@ export default {
       await interaction.reply({ content: 'No ticket categories configured. Use /dashboard to add some.', ephemeral: true });
       return;
     }
+    if (cats.length > 25) {
+      await interaction.reply({ content: 'Discord ticket panels support a maximum of 25 categories. Remove unused categories in /dashboard first.', ephemeral: true });
+      return;
+    }
     const embed = new EmbedBuilder()
       .setTitle('Support Tickets')
       .setDescription('Select a category to open a ticket.')

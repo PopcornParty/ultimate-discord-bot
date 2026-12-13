@@ -1,26 +1,56 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { UltimateClient } from '../../client';
+import { isOwner } from '../../constants';
+import { getDashboardConfig } from '../../systems/dashboard/config';
+
+function memberHasRole(interaction: ChatInputCommandInteraction, roleId?: string | null) {
+  if (!roleId || !interaction.member || !('roles' in interaction.member)) return false;
+  const roles = interaction.member.roles;
+  return Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId);
+}
 
 export default {
   data: new SlashCommandBuilder()
     .setName('close')
-    .setDescription('Close the current ticket')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
+    .setDescription('Close the current ticket without deleting it'),
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
+    if (!interaction.guildId || !interaction.guild) return;
     const ticket = await client.prisma.ticket.findFirst({
-      where: { channelId: interaction.channelId!, status: { in: ['open', 'claimed'] } },
+      where: { guildId: interaction.guildId, channelId: interaction.channelId, status: { in: ['open', 'claimed'] } },
     });
     if (!ticket) {
       await interaction.reply({ content: 'This is not an open ticket channel.', ephemeral: true });
       return;
     }
+    const cfg = await getDashboardConfig(client, interaction.guildId);
+    const staff = isOwner(interaction.user.id)
+      || memberHasRole(interaction, ticket.staffRoleId)
+      || memberHasRole(interaction, cfg.staffRoleId)
+      || memberHasRole(interaction, cfg.spawnerRoleId)
+      || memberHasRole(interaction, cfg.ticketManagerRoleId)
+      || (cfg.ticketCategories || []).some(category => category.id === ticket.type && memberHasRole(interaction, category.staffRoleId));
+    if (!staff && ticket.userId !== interaction.user.id) {
+      await interaction.reply({ content: 'Only the ticket creator or configured ticket staff can close this ticket.', ephemeral: true });
+      return;
+    }
+
     await client.prisma.ticket.update({
       where: { id: ticket.id },
-      data: { status: 'closed', closedAt: new Date() },
+      data: { status: 'closed', closedAt: new Date(), closedBy: interaction.user.id, claimedBy: null },
     });
-    await interaction.reply({ content: 'Ticket closed. Channel will be deleted in 5 seconds.' });
-    setTimeout(() => {
-      interaction.channel?.delete().catch(() => {});
-    }, 5000);
+    if (interaction.channel && 'permissionOverwrites' in interaction.channel) {
+      await interaction.channel.permissionOverwrites.edit(ticket.userId, { SendMessages: false }).catch(() => {});
+    }
+    const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`ticket_reopen_${ticket.id}`).setLabel('Reopen').setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId(`ticket_delete_${ticket.id}`).setLabel('Delete').setStyle(ButtonStyle.Danger),
+    );
+    await interaction.reply({ content: `Ticket closed by ${interaction.user}. It has not been deleted.`, components: [controls] });
+    if (cfg.ticketLogChannelId) {
+      const log = await interaction.guild.channels.fetch(cfg.ticketLogChannelId).catch(() => null);
+      if (log?.isTextBased() && 'send' in log) {
+        await log.send({ content: `🔒 Ticket <#${ticket.channelId}> closed by <@${interaction.user.id}>.`, allowedMentions: { parse: [] } }).catch(() => {});
+      }
+    }
   },
 };

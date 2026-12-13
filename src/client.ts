@@ -73,7 +73,7 @@ export class UltimateClient extends Client {
 
     for (const category of categories) {
       const allowed = new Set([
-        'general', 'moderation', 'tickets', 'applications', 'roles',
+        'general', 'moderation', 'tickets', 'applications', 'roles', 'staff',
         'leveling', 'giveaways', 'suggestions', 'polls', 'info',
         'config', 'welcome', 'logging', 'fun', 'utility', 'dashboard'
       ]);

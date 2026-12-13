@@ -73,7 +73,7 @@ export default {
         .addOptions(
           { label: 'Ticket Categories', value: 'categories', description: 'Create categories and assign category staff', emoji: '🎟️' },
           { label: 'Application Form Builder', value: 'forms', description: 'Edit questions, order and availability', emoji: '📝' },
-          { label: 'Spawner Team Access', value: 'spawner', description: 'Configure private Spawner Team tickets', emoji: '🧰' },
+          { label: 'Spawner Team Access', value: 'spawner', description: 'Configure Spawner Team ticket access', emoji: '🧰' },
           { label: 'Application Review Roles', value: 'appreview', description: 'Choose reviewers and review channel', emoji: '🔎' },
         ),
     );

@@ -82,7 +82,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
     const row = new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
       new RoleSelectMenuBuilder().setCustomId('dash_set_spawner').setPlaceholder('Select the Spawner Team role').setMinValues(1).setMaxValues(1),
     );
-    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('🧰 Spawner Team access').setDescription('Spawner Team tickets are private. Access is limited to the ticket creator, the selected Spawner Team role and the bot. General staff roles do not automatically gain access.').addFields({ name: 'Current role', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not configured' });
+    const embed = new EmbedBuilder().setColor(DASH_RED).setTitle('🧰 Spawner Team access').setDescription('Spawner Team tickets are accessible to the ticket creator, Staff, Spawner Team and Ticket Manager roles. These teams are all added to the channel permissions and notified when a ticket opens.').addFields({ name: 'Current role', value: cfg.spawnerRoleId ? `<@&${cfg.spawnerRoleId}>` : 'Not configured' });
     await interaction.reply({ embeds: [embed], components: [row, dashboardNav()], ephemeral: true });
     return;
   }
@@ -273,7 +273,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
       .setDescription('Each ticket type gets its own Discord channel category automatically. Category staff, global staff and ticket managers are added and pinged when a ticket opens.')
       .addFields({
         name: `Configured categories • ${cats.length}`,
-        value: cats.map(c => `**${c.name}**\n${c.description || 'No description'}\n${c.special === 'spawner' ? '🔒 Spawner Team only' : c.staffRoleId ? `👥 <@&${c.staffRoleId}> + global staff` : '👥 Global staff + ticket managers'}${c.categoryChannelId ? `\n📁 <#${c.categoryChannelId}>` : '\n📁 Created when first ticket opens'}`).join('\n\n').slice(0, 3900) || 'No categories yet.',
+        value: cats.map(c => `**${c.name}**\n${c.description || 'No description'}\n${c.special === 'spawner' ? '👥 Staff + Spawner Team + Ticket Managers' : c.staffRoleId ? `👥 <@&${c.staffRoleId}> + global staff` : '👥 Global staff + ticket managers'}${c.categoryChannelId ? `\n📁 <#${c.categoryChannelId}>` : '\n📁 Created when first ticket opens'}`).join('\n\n').slice(0, 3900) || 'No categories yet.',
       });
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId('dash_add_category').setLabel('Add Category').setStyle(ButtonStyle.Success),
@@ -420,15 +420,25 @@ export async function handleDashboardModal(interaction: ModalSubmitInteraction, 
     return;
   }
   if (interaction.customId === 'dash_add_category_modal') {
-    const name = interaction.fields.getTextInputValue('name');
-    const description = interaction.fields.getTextInputValue('description') || '';
+    const name = interaction.fields.getTextInputValue('name').trim();
+    const description = interaction.fields.getTextInputValue('description').trim();
     const cfg = await getDashboardConfig(client, interaction.guildId!);
     cfg.ticketCategories = cfg.ticketCategories || [];
-    cfg.ticketCategories.push({
-      id: name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || `cat${Date.now()}`,
-      name,
-      description,
-    });
+    if (cfg.ticketCategories.length >= 25) {
+      await interaction.reply({ content: 'Discord ticket panels support a maximum of 25 categories. Remove an unused category before adding another.', ephemeral: true });
+      return;
+    }
+    if (cfg.ticketCategories.some(category => category.name.toLowerCase() === name.toLowerCase())) {
+      await interaction.reply({ content: 'A ticket category with that name already exists.', ephemeral: true });
+      return;
+    }
+    const baseId = name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'category';
+    let id = baseId;
+    let suffix = 2;
+    while (cfg.ticketCategories.some(category => category.id === id)) {
+      id = `${baseId.slice(0, 16 - String(suffix).length)}${suffix++}`;
+    }
+    cfg.ticketCategories.push({ id, name, description });
     await saveDashboardConfig(client, interaction.guildId!, cfg);
     await interaction.reply({ content: `Category "${name}" added.`, ephemeral: true });
     return;
