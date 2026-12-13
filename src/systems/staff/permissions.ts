@@ -126,6 +126,7 @@ export async function moveStaffRank(
   }
 
   const message = interaction.options.getString('message')?.trim();
+  const alreadyHadNextRole = target.roles.cache.has(nextRole.id);
   try {
     await target.roles.add(nextRole, `Staff hierarchy ${direction} by ${interaction.user.tag}`);
     const removedRoleIds: string[] = [];
@@ -136,7 +137,7 @@ export async function moveStaffRank(
         removedRoleIds.push(heldRank.roleId);
       }
     } catch (error) {
-      await target.roles.remove(nextRole, 'Rolling back incomplete staff hierarchy change').catch(() => {});
+      if (!alreadyHadNextRole) await target.roles.remove(nextRole, 'Rolling back incomplete staff hierarchy change').catch(() => {});
       for (const roleId of removedRoleIds) await target.roles.add(roleId, 'Restoring previous staff hierarchy after failed change').catch(() => {});
       throw error;
     }
