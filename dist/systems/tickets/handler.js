@@ -33,19 +33,50 @@ function closedControls(ticketId) {
     return new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder().setCustomId(`ticket_reopen_${ticketId}`).setLabel('Reopen').setStyle(discord_js_1.ButtonStyle.Success), new discord_js_1.ButtonBuilder().setCustomId(`ticket_delete_${ticketId}`).setLabel('Delete').setStyle(discord_js_1.ButtonStyle.Danger));
 }
 async function handleTicketSelect(interaction, client) {
+    await interaction.deferReply({ ephemeral: true });
     const categoryId = interaction.values[0];
     const guildId = interaction.guildId;
     const userId = interaction.user.id;
     const cfg = await (0, config_1.getDashboardConfig)(client, guildId);
-    const category = (cfg.ticketCategories || []).find(c => c.id === categoryId) || { id: categoryId, name: categoryId, description: '' };
+    const category = (cfg.ticketCategories || []).find(c => c.id === categoryId);
+    if (!category) {
+        await interaction.editReply({ content: 'This ticket category is no longer available. Please use the latest ticket panel.' });
+        return;
+    }
+    const guild = interaction.guild;
+    const botMember = guild.members.me;
+    if (!botMember?.permissions.has(discord_js_1.PermissionFlagsBits.ManageChannels)) {
+        await interaction.editReply({ content: 'The bot needs **Manage Channels** to create ticket channels. Ask a server administrator to enable it.' });
+        return;
+    }
     const existing = await client.prisma.ticket.findFirst({
         where: { guildId, userId, type: categoryId, status: { in: ['open', 'claimed'] } },
     });
     if (existing) {
-        await interaction.reply({ content: `You already have an open ticket of this type: <#${existing.channelId}>`, ephemeral: true });
+        await interaction.editReply({ content: `You already have an open ticket of this type: <#${existing.channelId}>` });
         return;
     }
-    const guild = interaction.guild;
+    // Always grant both core teams and the configured ticket managers access.
+    // Missing/deleted role IDs are ignored, but a ticket must never be created with no staff access.
+    const configuredStaffRoleIds = [...new Set([
+            cfg.staffRoleId,
+            cfg.spawnerRoleId,
+            cfg.ticketManagerRoleId,
+            category.staffRoleId,
+        ])].filter((id) => Boolean(id));
+    const staffRoleIds = configuredStaffRoleIds.filter(id => {
+        const role = guild.roles.cache.get(id);
+        if (!role)
+            console.warn(`Ticket setup: configured staff role ${id} no longer exists in guild ${guildId}.`);
+        return Boolean(role);
+    });
+    if (!staffRoleIds.length) {
+        await interaction.editReply({ content: 'Ticket staff roles are not configured. Open **/dashboard → Roles** and set the Staff, Spawner Team or Ticket Manager role, then try again.' });
+        return;
+    }
+    const staffRoleId = category.staffRoleId && staffRoleIds.includes(category.staffRoleId)
+        ? category.staffRoleId
+        : staffRoleIds[0];
     // The legacy guild.ticketCategoryId setting is retained for existing servers; new ticket types now use their own saved categoryChannelId.
     let parentId = category.categoryChannelId || null;
     if (parentId) {
@@ -68,15 +99,6 @@ async function handleTicketSelect(interaction, client) {
         category.categoryChannelId = parentId;
         await (0, config_1.saveDashboardConfig)(client, guildId, cfg);
     }
-    // Always grant and notify both core teams for every ticket type.
-    // Keep category-specific staff and ticket-manager roles as additional access.
-    const staffRoleIds = [...new Set([
-            cfg.staffRoleId,
-            cfg.spawnerRoleId,
-            cfg.ticketManagerRoleId,
-            category.staffRoleId,
-        ])].filter((id) => Boolean(id));
-    const staffRoleId = staffRoleIds[0] || null;
     const overwrites = [
         { id: guild.roles.everyone.id, deny: [discord_js_1.PermissionFlagsBits.ViewChannel] },
         { id: userId, allow: [discord_js_1.PermissionFlagsBits.ViewChannel, discord_js_1.PermissionFlagsBits.SendMessages, discord_js_1.PermissionFlagsBits.ReadMessageHistory] },
@@ -86,7 +108,8 @@ async function handleTicketSelect(interaction, client) {
             allow: [discord_js_1.PermissionFlagsBits.ViewChannel, discord_js_1.PermissionFlagsBits.SendMessages, discord_js_1.PermissionFlagsBits.ReadMessageHistory],
         })),
     ];
-    const channelName = `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now().toString().slice(-4)}`;
+    const safeUsername = interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 70) || 'user';
+    const channelName = `ticket-${safeUsername}-${Date.now().toString().slice(-4)}`;
     const channel = await guild.channels.create({
         name: channelName,
         type: discord_js_1.ChannelType.GuildText,
@@ -101,18 +124,25 @@ async function handleTicketSelect(interaction, client) {
         .setDescription(`${interaction.user} opened a ticket.\n\n**Type:** ${category.name}\n**ID:** ${ticket.id}\n${category.description || ''}`)
         .setColor(0xff0000)
         .setTimestamp();
-    const staffPings = staffRoleIds.map(id => `<@&${id}>`).join(' ');
+    const canPingNonMentionableRoles = botMember.permissions.has(discord_js_1.PermissionFlagsBits.MentionEveryone);
+    const pingRoleIds = staffRoleIds.filter(id => {
+        const role = guild.roles.cache.get(id);
+        return Boolean(role && (role.mentionable || canPingNonMentionableRoles));
+    });
+    const staffPings = pingRoleIds.map(id => `<@&${id}>`).join(' ');
     await channel.send({
         content: [interaction.user.toString(), staffPings].filter(Boolean).join(' '),
         embeds: [embed],
         components: ticketControls(ticket.id),
-        allowedMentions: { users: [userId], roles: staffRoleIds },
+        allowedMentions: { users: [userId], roles: pingRoleIds },
     });
-    await interaction.reply({ content: `Ticket created: ${channel}`, ephemeral: true });
+    await interaction.editReply({
+        content: `Ticket created: ${channel}${staffRoleIds.length && !pingRoleIds.length ? '\n\nStaff roles can see this ticket, but no role notification was sent. Make the staff roles mentionable or give the bot Mention Everyone.' : ''}`,
+    });
     if (cfg.ticketLogChannelId) {
-        const log = guild.channels.cache.get(cfg.ticketLogChannelId);
-        if (log && 'send' in log) {
-            await log.send({ content: `Ticket opened by ${interaction.user} — ${category.name} — ${channel}` }).catch(() => { });
+        const log = await guild.channels.fetch(cfg.ticketLogChannelId).catch(() => null);
+        if (log?.isTextBased() && 'send' in log) {
+            await log.send({ content: `🎫 Ticket opened by <@${userId}> — **${category.name}** — ${channel}`, allowedMentions: { parse: [] } }).catch(() => { });
         }
     }
 }
@@ -175,26 +205,48 @@ async function handleTicketButton(interaction, client) {
             await interaction.reply({ content: 'Already claimed.', ephemeral: true });
             return;
         }
-        await client.prisma.ticket.update({ where: { id: ticketId }, data: { claimedBy: interaction.user.id, status: 'claimed' } });
+        const claimed = await client.prisma.ticket.updateMany({
+            where: { id: ticketId, status: { in: ['open', 'claimed'] }, claimedBy: null },
+            data: { claimedBy: interaction.user.id, status: 'claimed' },
+        });
+        if (!claimed.count) {
+            await interaction.reply({ content: 'Another staff member has already claimed this ticket.', ephemeral: true });
+            return;
+        }
         await interaction.reply({ content: `Claimed by ${interaction.user}.` });
+        if (cfg.ticketLogChannelId && interaction.guild) {
+            const log = await interaction.guild.channels.fetch(cfg.ticketLogChannelId).catch(() => null);
+            if (log?.isTextBased() && 'send' in log)
+                await log.send({ content: `🧑‍💻 Ticket <#${ticket.channelId}> claimed by <@${interaction.user.id}>.`, allowedMentions: { parse: [] } }).catch(() => { });
+        }
         return;
     }
     if (action === 'close') {
-        await client.prisma.ticket.update({ where: { id: ticketId }, data: { status: 'closed', closedAt: new Date(), closedBy: interaction.user.id } });
+        await client.prisma.ticket.update({ where: { id: ticketId }, data: { status: 'closed', closedAt: new Date(), closedBy: interaction.user.id, claimedBy: null } });
         const channel = interaction.channel;
         if (channel && 'permissionOverwrites' in channel) {
             await channel.permissionOverwrites.edit(ticket.userId, { SendMessages: false }).catch(() => { });
         }
         await interaction.reply({ content: `Ticket closed by ${interaction.user}. It has not been deleted.`, components: [closedControls(ticketId)] });
+        if (cfg.ticketLogChannelId && interaction.guild) {
+            const log = await interaction.guild.channels.fetch(cfg.ticketLogChannelId).catch(() => null);
+            if (log?.isTextBased() && 'send' in log)
+                await log.send({ content: `🔒 Ticket <#${ticket.channelId}> closed by <@${interaction.user.id}>.`, allowedMentions: { parse: [] } }).catch(() => { });
+        }
         return;
     }
     if (action === 'reopen') {
-        await client.prisma.ticket.update({ where: { id: ticketId }, data: { status: 'open', reopenedBy: interaction.user.id, closedAt: null } });
+        await client.prisma.ticket.update({ where: { id: ticketId }, data: { status: 'open', reopenedBy: interaction.user.id, closedAt: null, claimedBy: null } });
         const channel = interaction.channel;
         if (channel && 'permissionOverwrites' in channel) {
             await channel.permissionOverwrites.edit(ticket.userId, { SendMessages: true }).catch(() => { });
         }
         await interaction.reply({ content: `Ticket reopened by ${interaction.user}.`, components: ticketControls(ticketId) });
+        if (cfg.ticketLogChannelId && interaction.guild) {
+            const log = await interaction.guild.channels.fetch(cfg.ticketLogChannelId).catch(() => null);
+            if (log?.isTextBased() && 'send' in log)
+                await log.send({ content: `🔓 Ticket <#${ticket.channelId}> reopened by <@${interaction.user.id}>.`, allowedMentions: { parse: [] } }).catch(() => { });
+        }
         return;
     }
     if (action === 'delete') {
@@ -205,6 +257,11 @@ async function handleTicketButton(interaction, client) {
     if (action === 'confirmdelete') {
         await client.prisma.ticket.update({ where: { id: ticketId }, data: { status: 'deleted', deletedBy: interaction.user.id } });
         await interaction.reply({ content: 'Deleting ticket channel...' });
+        if (cfg.ticketLogChannelId && interaction.guild) {
+            const log = await interaction.guild.channels.fetch(cfg.ticketLogChannelId).catch(() => null);
+            if (log?.isTextBased() && 'send' in log)
+                await log.send({ content: `🗑️ Ticket <#${ticket.channelId}> deleted by <@${interaction.user.id}>.`, allowedMentions: { parse: [] } }).catch(() => { });
+        }
         setTimeout(() => interaction.channel?.delete().catch(() => { }), 2000);
         return;
     }

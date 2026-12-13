@@ -2,6 +2,6 @@ import { ChatInputCommandInteraction } from 'discord.js';
 import { UltimateClient } from '../../client';
 declare const _default: {
     data: import("discord.js").SlashCommandOptionsOnlyBuilder;
-    execute(interaction: ChatInputCommandInteraction, client: UltimateClient): Promise<import("discord.js").InteractionResponse<boolean> | undefined>;
+    execute(interaction: ChatInputCommandInteraction, client: UltimateClient): Promise<void>;
 };
 export default _default;

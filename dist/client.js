@@ -100,7 +100,7 @@ class UltimateClient extends discord_js_1.Client {
         const categories = fs_1.default.readdirSync(commandsPath);
         for (const category of categories) {
             const allowed = new Set([
-                'general', 'moderation', 'tickets', 'applications', 'roles',
+                'general', 'moderation', 'tickets', 'applications', 'roles', 'staff',
                 'leveling', 'giveaways', 'suggestions', 'polls', 'info',
                 'config', 'welcome', 'logging', 'fun', 'utility', 'dashboard'
             ]);

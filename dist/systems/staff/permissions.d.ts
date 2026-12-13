@@ -1,5 +1,10 @@
 import { ChatInputCommandInteraction } from 'discord.js';
 import { UltimateClient } from '../../client';
+export type StaffRank = {
+    name: string;
+    roleId: string;
+    position: number;
+};
 export declare function getStaffConfig(interaction: ChatInputCommandInteraction, client: UltimateClient): Promise<{
     id: string;
     guildId: string;
@@ -37,4 +42,6 @@ export declare function getStaffConfig(interaction: ChatInputCommandInteraction,
     staffChecksEnabled: boolean;
     staffHierarchy: string;
 } | null>;
+export declare function getStaffRanks(raw: string | null | undefined): StaffRank[];
 export declare function staffLog(interaction: ChatInputCommandInteraction, channelId: string | null, text: string): Promise<void>;
+export declare function moveStaffRank(interaction: ChatInputCommandInteraction, client: UltimateClient, direction: 'promote' | 'demote'): Promise<void>;

@@ -49,7 +49,7 @@ exports.default = {
         const select = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.StringSelectMenuBuilder()
             .setCustomId('dash_section')
             .setPlaceholder('⚙️ More settings and tools')
-            .addOptions({ label: 'Ticket Categories', value: 'categories', description: 'Create categories and assign category staff', emoji: '🎟️' }, { label: 'Application Form Builder', value: 'forms', description: 'Edit questions, order and availability', emoji: '📝' }, { label: 'Spawner Team Access', value: 'spawner', description: 'Configure private Spawner Team tickets', emoji: '🧰' }, { label: 'Application Review Roles', value: 'appreview', description: 'Choose reviewers and review channel', emoji: '🔎' }));
+            .addOptions({ label: 'Ticket Categories', value: 'categories', description: 'Create categories and assign category staff', emoji: '🎟️' }, { label: 'Application Form Builder', value: 'forms', description: 'Edit questions, order and availability', emoji: '📝' }, { label: 'Spawner Team Access', value: 'spawner', description: 'Configure Spawner Team ticket access', emoji: '🧰' }, { label: 'Application Review Roles', value: 'appreview', description: 'Choose reviewers and review channel', emoji: '🔎' }));
         await interaction.reply({ embeds: [embed], components: [primary, select], ephemeral: true });
     },
 };
