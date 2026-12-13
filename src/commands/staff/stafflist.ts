@@ -20,7 +20,7 @@ export default {
     const embed = new EmbedBuilder()
       .setColor(0xe34b4b)
       .setTitle('Staff Rank Hierarchy')
-      .setDescription(lines.join('\\n'))
+      .setDescription(lines.join('\n'))
       .setFooter({ text: 'Lowest rank first • Use /promote and /demote to move one rank at a time' });
     await interaction.reply({ embeds: [embed], ephemeral: true, allowedMentions: { parse: [] } });
   },
