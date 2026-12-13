@@ -3,14 +3,47 @@ import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 
 dotenv.config();
 
-// This bot uses SQLite. Some hosting panels provide an empty or incompatible
-// DATABASE_URL by default, so fall back to a local SQLite file when needed.
-if (!process.env.DATABASE_URL?.startsWith('file:')) {
-  console.warn('DATABASE_URL is missing or is not a SQLite file URL; using file:./dev.db');
-  process.env.DATABASE_URL = 'file:./dev.db';
+// Keep live bot data outside tracked build artifacts so deployments and restarts
+// cannot replace tickets, giveaway entries, or other server data with a CI database.
+const dataDirectory = path.resolve(process.cwd(), 'data');
+const persistentDatabasePath = path.join(dataDirectory, 'lightingbot.db');
+const configuredDatabaseUrl = process.env.DATABASE_URL?.trim();
+const isSqliteUrl = Boolean(configuredDatabaseUrl?.startsWith('file:') && configuredDatabaseUrl.slice('file:'.length).split('?')[0]);
+const configuredSqlitePath = isSqliteUrl
+  ? configuredDatabaseUrl!.slice('file:'.length).split('?')[0]
+  : '';
+// Prisma resolves relative SQLite URLs from the prisma schema directory.
+const resolvedConfiguredDatabasePath = isSqliteUrl
+  ? path.isAbsolute(configuredSqlitePath)
+    ? path.resolve(configuredSqlitePath)
+    : path.resolve(process.cwd(), 'prisma', configuredSqlitePath)
+  : null;
+const trackedDatabasePath = path.resolve(process.cwd(), 'prisma', 'dev.db');
+const pointsAtTrackedDatabase = Boolean(
+  resolvedConfiguredDatabasePath && resolvedConfiguredDatabasePath === trackedDatabasePath,
+);
+const shouldUsePersistentDatabase = !isSqliteUrl || !path.isAbsolute(configuredSqlitePath) || pointsAtTrackedDatabase;
+
+if (shouldUsePersistentDatabase) {
+  fs.mkdirSync(dataDirectory, { recursive: true });
+
+  const legacyDatabasePath = resolvedConfiguredDatabasePath || trackedDatabasePath;
+
+  if (!fs.existsSync(persistentDatabasePath) && fs.existsSync(legacyDatabasePath)) {
+    fs.copyFileSync(legacyDatabasePath, persistentDatabasePath);
+    for (const suffix of ['-wal', '-shm']) {
+      const companion = legacyDatabasePath + suffix;
+      if (fs.existsSync(companion)) fs.copyFileSync(companion, persistentDatabasePath + suffix);
+    }
+    console.warn(`Migrated existing SQLite data from ${legacyDatabasePath} to ${persistentDatabasePath}`);
+  }
+
+  process.env.DATABASE_URL = pathToFileURL(persistentDatabasePath).href;
+  console.log(`Using persistent SQLite database: ${persistentDatabasePath}`);
 }
 
 export class UltimateClient extends Client {

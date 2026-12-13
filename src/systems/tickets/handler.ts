@@ -147,14 +147,28 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
 }
 
 export async function handleTicketButton(interaction: ButtonInteraction, client: UltimateClient) {
-  const parts = interaction.customId.split('_');
-  const action = parts[1];
-  const ticketId = parts.slice(2).join('_');
-  const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
-  if (!ticket) {
-    await interaction.reply({ content: 'Ticket not found.', ephemeral: true });
+  const match = interaction.customId.match(/^ticket_([a-z]+)_(.+)$/);
+  if (!match) {
+    await interaction.reply({ content: 'Invalid ticket button.', ephemeral: true });
     return;
   }
+  const action = match[1];
+  const requestedTicketId = match[2];
+  let ticket = await client.prisma.ticket.findUnique({ where: { id: requestedTicketId } });
+
+  // Prefer the ticket belonging to the channel if an old panel/button has a stale ID.
+  if ((!ticket || ticket.channelId !== interaction.channelId) && interaction.guildId && interaction.channelId) {
+    const channelTicket = await client.prisma.ticket.findFirst({
+      where: { guildId: interaction.guildId, channelId: interaction.channelId },
+    });
+    if (channelTicket) ticket = channelTicket;
+  }
+
+  if (!ticket || ticket.guildId !== interaction.guildId || ticket.channelId !== interaction.channelId) {
+    await interaction.reply({ content: 'Ticket record not found for this channel. The bot must be connected to the database that contains this ticket.', ephemeral: true });
+    return;
+  }
+  const ticketId = ticket.id;
 
   const cfg = await getDashboardConfig(client, ticket.guildId);
   const isStaff = hasTicketStaffAccess(interaction, ticket, cfg);
@@ -270,8 +284,14 @@ export async function handleTicketButton(interaction: ButtonInteraction, client:
 
 export async function handleTicketModal(interaction: ModalSubmitInteraction, client: UltimateClient) {
   if (interaction.customId.startsWith('ticket_rename_')) {
-    const ticketId = interaction.customId.slice('ticket_rename_'.length);
-    const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
+    const requestedTicketId = interaction.customId.slice('ticket_rename_'.length);
+    let ticket = await client.prisma.ticket.findUnique({ where: { id: requestedTicketId } });
+    if ((!ticket || ticket.channelId !== interaction.channelId) && interaction.guildId && interaction.channelId) {
+      const channelTicket = await client.prisma.ticket.findFirst({
+        where: { guildId: interaction.guildId, channelId: interaction.channelId },
+      });
+      if (channelTicket) ticket = channelTicket;
+    }
     const cfg = ticket ? await getDashboardConfig(client, ticket.guildId) : null;
     const allowed = Boolean(ticket && cfg && interaction.guildId === ticket.guildId && await hasTicketStaffAccess(interaction, ticket, cfg));
     if (!ticket || !allowed || !interaction.channel || !('setName' in interaction.channel)) {
@@ -289,12 +309,24 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
   }
 
   if (interaction.customId.startsWith('ticket_user_')) {
-    const parts = interaction.customId.split('_');
-    const action = parts[2];
-    const ticketId = parts.slice(3).join('_');
+    const match = interaction.customId.match(/^ticket_user_(add|remove)_(.+)$/);
+    if (!match) {
+      await interaction.reply({ content: 'Invalid ticket action.', ephemeral: true });
+      return;
+    }
+    const action = match[1];
+    const requestedTicketId = match[2];
     const userId = interaction.fields.getTextInputValue('userid').trim();
-    const ticket = await client.prisma.ticket.findUnique({ where: { id: ticketId } });
-    if (!ticket || !interaction.channel || !('permissionOverwrites' in interaction.channel)) {
+    let ticket = requestedTicketId
+      ? await client.prisma.ticket.findUnique({ where: { id: requestedTicketId } })
+      : null;
+    if ((!ticket || ticket.channelId !== interaction.channelId) && interaction.guildId && interaction.channelId) {
+      const channelTicket = await client.prisma.ticket.findFirst({
+        where: { guildId: interaction.guildId, channelId: interaction.channelId },
+      });
+      if (channelTicket) ticket = channelTicket;
+    }
+    if (!ticket || ticket.guildId !== interaction.guildId || ticket.channelId !== interaction.channelId || !interaction.channel || !('permissionOverwrites' in interaction.channel)) {
       await interaction.reply({ content: 'Ticket not found.', ephemeral: true });
       return;
     }
