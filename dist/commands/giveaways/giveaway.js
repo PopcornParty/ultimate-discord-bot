@@ -21,7 +21,8 @@ exports.default = {
         const endsAt = new Date(Date.now() + duration * 60 * 1000);
         const embed = new discord_js_1.EmbedBuilder()
             .setTitle('🎉 GIVEAWAY 🎉')
-            .setDescription('**Prize:** ' + prize + '\n**Winners:** ' + winners + '\n**Ends:** <t:' + Math.floor(endsAt.getTime() / 1000) + ':R>\n\nClick the button to enter!')
+            .setDescription('**Prize:** ' + prize + '\\n**Winners:** ' + winners + '\\n**Ends:** <t:' + Math.floor(endsAt.getTime() / 1000) + ':R>\\n\\nClick the button to enter!')
+            .addFields({ name: '👥 Entries', value: '0', inline: true })
             .setColor(0xff0000)
             .setFooter({ text: 'Hosted by ' + interaction.user.tag });
         const row = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder().setCustomId('giveaway_enter').setLabel('Enter Giveaway').setStyle(discord_js_1.ButtonStyle.Success));

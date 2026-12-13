@@ -95,9 +95,11 @@ exports.default = {
                                 .setColor(0x808080);
                             await message.edit({ embeds: [embed], components: [] });
                         }
-                        if (winners.length && 'send' in channel)
+                        if ('send' in channel)
                             await channel.send({
-                                content: `🎉 Giveaway winner(s) for **${giveaway.prize}**: ${winners.map(u => '<@' + u + '>').join(', ')}`,
+                                content: winners.length
+                                    ? `🎉 **Giveaway ended!** Winner(s) of **${giveaway.prize}**: ${winners.map(u => '<@' + u + '>').join(', ')}`
+                                    : `🎉 **Giveaway ended!** **${giveaway.prize}** had no valid entries, so there is no winner.`,
                                 allowedMentions: { users: winners },
                             });
                     }
