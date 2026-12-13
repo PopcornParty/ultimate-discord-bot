@@ -406,7 +406,7 @@ export async function handleDashboardButton(interaction: ButtonInteraction, clie
 }
 
 export async function handleDashboardSelect(interaction: StringSelectMenuInteraction, client: UltimateClient) {
-  if (!isOwner(interaction.user.id)) return deny(interaction);
+  if (!canManageDashboard(interaction)) return deny(interaction);
   const value = interaction.values[0];
   if (interaction.customId.startsWith('dash_form_question_')) {
     const type = interaction.customId.slice('dash_form_question_'.length) as 'builder' | 'staff' | 'partner';
@@ -454,7 +454,10 @@ export async function handleDashboardRoleSelect(interaction: any, client: Ultima
   const cfg = await getDashboardConfig(client, interaction.guildId!);
   const id = interaction.customId;
 
-  if (id === 'dash_set_staff') cfg.staffRoleId = roleId;
+  if (id === 'dash_set_staff') {
+    cfg.staffRoleId = roleId;
+    await client.prisma.guildSettings.upsert({ where: { guildId: interaction.guildId! }, update: { staffRoleId: roleId }, create: { guildId: interaction.guildId!, staffRoleId: roleId } });
+  }
   else if (id === 'dash_set_spawner') cfg.spawnerRoleId = roleId;
   else if (id === 'dash_set_ticketmgr') cfg.ticketManagerRoleId = roleId;
   else if (id.startsWith('dash_set_category_role_')) {
