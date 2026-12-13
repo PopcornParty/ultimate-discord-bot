@@ -99,7 +99,7 @@ async function handleSelectMenu(interaction: StringSelectMenuInteraction, client
     await handleApplicationSelect(interaction, client);
     return;
   }
-  if (customId === 'dash_section' || customId.startsWith('dash_set_') || customId === 'dash_form_type' || customId === 'dash_category_staff' || customId.startsWith('dash_form_question_')) {
+  if (customId === 'dash_section' || customId.startsWith('dash_set_') || customId === 'dash_form_type' || customId === 'dash_category_staff' || customId === 'dash_rank_select' || customId.startsWith('dash_form_question_')) {
     const { handleDashboardSelect } = await import('../systems/dashboard/handler');
     await handleDashboardSelect(interaction, client);
     return;

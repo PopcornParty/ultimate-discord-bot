@@ -1,61 +1,70 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, PermissionFlagsBits } from 'discord.js';
 import { UltimateClient } from '../../client';
 import { isOwner } from '../../constants';
 import { getDashboardConfig } from '../../systems/dashboard/config';
 
 const RED = 0xe34b4b;
 
-function status(value?: string) {
+function status(value?: string | null) {
   return value ? '🟢 Configured' : '⚪ Not configured';
 }
 
 export default {
   data: new SlashCommandBuilder()
     .setName('dashboard')
-    .setDescription('Open the owner-only server control centre'),
+    .setDescription('Open the full server control panel'),
 
   async execute(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-    if (!isOwner(interaction.user.id)) {
-      await interaction.reply({ content: '🔒 This control centre is restricted to the bot owner.', ephemeral: true });
-      return;
-    }
     if (!interaction.guild) {
       await interaction.reply({ content: 'Use this command inside a server.', ephemeral: true });
       return;
     }
+    if (!isOwner(interaction.user.id) && !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+      await interaction.reply({ content: '🔒 You need Manage Server permission to configure this server.', ephemeral: true });
+      return;
+    }
 
-    const cfg = await getDashboardConfig(client, interaction.guildId!);
+    const guildId = interaction.guildId!;
+    const [cfg, guild, settings] = await Promise.all([
+      getDashboardConfig(client, guildId),
+      client.prisma.guild.findUnique({ where: { id: guildId } }),
+      client.prisma.guildSettings.findUnique({ where: { guildId } }),
+    ]);
     const categories = cfg.ticketCategories || [];
     const forms = Object.values(cfg.appForms || {});
     const enabledForms = forms.filter(form => form.enabled).length;
     const configured = [
-      Boolean(cfg.staffRoleId),
+      Boolean(cfg.staffRoleId || settings?.staffRoleId),
       Boolean(cfg.spawnerRoleId),
       Boolean(cfg.ticketManagerRoleId),
       Boolean(cfg.appReviewChannelId),
-      Boolean(cfg.ticketLogChannelId),
+      Boolean(cfg.ticketLogChannelId || guild?.modLogChannelId),
+      Boolean(guild?.welcomeChannelId),
     ].filter(Boolean).length;
-    const progress = '▰'.repeat(configured) + '▱'.repeat(5 - configured);
+    const progress = '▰'.repeat(configured) + '▱'.repeat(6 - configured);
     const embed = new EmbedBuilder()
       .setColor(RED)
-      .setAuthor({ name: 'ULTIMATE BOT  /  CONTROL CENTRE', iconURL: client.user?.displayAvatarURL() })
-      .setTitle(`Welcome to your dashboard`)
+      .setAuthor({ name: 'LIGHTING BOT  /  CONTROL PANEL', iconURL: client.user?.displayAvatarURL() })
+      .setTitle(`Server control centre`)
       .setDescription([
-        `Manage **${interaction.guild.name}** from one place.`,
+        `Configure **${interaction.guild.name}** using the panels below.`,
         '',
-        `**Server setup**  ${progress}  **${configured}/5**`,
-        'Use the panels below to configure roles, tickets, applications and logs.',
+        `**Setup progress**  ${progress}  **${configured}/6**`,
+        'Changes are saved automatically to this server only.',
+        '',
+        'Choose a section below. Use **Refresh** to reload the latest saved settings.',
       ].join('\n'))
       .addFields(
-        { name: '🛡️ Staff access', value: status(cfg.staffRoleId), inline: true },
+        { name: '🛡️ Staff role', value: status(cfg.staffRoleId || settings?.staffRoleId), inline: true },
         { name: '🧰 Spawner Team', value: status(cfg.spawnerRoleId), inline: true },
         { name: '🎟️ Ticket managers', value: status(cfg.ticketManagerRoleId), inline: true },
-        { name: '📨 Review channel', value: status(cfg.appReviewChannelId), inline: true },
-        { name: '📁 Ticket logs', value: status(cfg.ticketLogChannelId), inline: true },
+        { name: '👋 Welcome channel', value: status(guild?.welcomeChannelId), inline: true },
+        { name: '📨 Application review', value: status(cfg.appReviewChannelId), inline: true },
+        { name: '📁 Mod log', value: status(guild?.modLogChannelId), inline: true },
         { name: '🎫 Ticket categories', value: `**${categories.length}** configured`, inline: true },
         { name: '📝 Application forms', value: `**${enabledForms}/${forms.length}** enabled`, inline: true },
       )
-      .setFooter({ text: 'Owner access only • Changes apply to this server' })
+      .setFooter({ text: 'Manage Server permission • All settings are server-specific' })
       .setTimestamp();
 
     const primary = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -63,14 +72,18 @@ export default {
       new ButtonBuilder().setCustomId('dash_roles').setLabel('Roles').setEmoji('🛡️').setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId('dash_apps').setLabel('Applications').setEmoji('📝').setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId('dash_logs').setLabel('Logs').setEmoji('📁').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId('dash_overview').setLabel('Setup status').setEmoji('📊').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId('dash_refresh').setLabel('Refresh').setEmoji('🔄').setStyle(ButtonStyle.Success),
     );
 
     const select = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId('dash_section')
-        .setPlaceholder('⚙️ More settings and tools')
+        .setPlaceholder('⚙️ All dashboard sections')
         .addOptions(
+          { label: 'Welcome & Goodbye', value: 'welcome', description: 'Set welcome channel and messages', emoji: '👋' },
+          { label: 'Moderation', value: 'moderation', description: 'Choose the moderation log channel', emoji: '🛡️' },
+          { label: 'Staff Management', value: 'staff', description: 'Set staff roles and staff log channels', emoji: '👥' },
+          { label: 'Staff Rank Hierarchy', value: 'staff_hierarchy', description: 'Add, reorder and remove staff ranks', emoji: '🏅' },
           { label: 'Ticket Categories', value: 'categories', description: 'Create categories and assign category staff', emoji: '🎟️' },
           { label: 'Application Form Builder', value: 'forms', description: 'Edit questions, order and availability', emoji: '📝' },
           { label: 'Spawner Team Access', value: 'spawner', description: 'Configure Spawner Team ticket access', emoji: '🧰' },
