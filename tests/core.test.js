@@ -71,6 +71,14 @@ assert(!buildWorkflow.includes('git add -f dist/ prisma/dev.db'), 'CI build neve
 const ready = fs.readFileSync(path.join(root, 'src/events/ready.ts'), 'utf8');
 assert(ready.includes('ended: false, endsAt: { lte: new Date() }'), 'restart only ends giveaways whose saved end time has passed');
 assert(ready.includes('setInterval(() => void processGiveaways(), 30_000)'), 'giveaway ending checks resume after restart');
+const giveawayStart = fs.readFileSync(path.join(root, 'src/commands/giveaways/giveaway.ts'), 'utf8');
+const giveawayHandler = fs.readFileSync(path.join(root, 'src/systems/giveaways/handler.ts'), 'utf8');
+const giveawayEnd = fs.readFileSync(path.join(root, 'src/commands/giveaways/end.ts'), 'utf8');
+assert(giveawayStart.includes("name: '👥 Entries', value: '0'"), 'new giveaways display an initial live entry count');
+assert(giveawayHandler.includes("name: '👥 Entries'"), 'entering a giveaway refreshes the displayed entry count');
+assert(giveawayHandler.includes('interaction.message.edit'), 'giveaway entry count is edited on the original message');
+assert(giveawayEnd.includes("(channel as TextChannel).send"), 'manually ended giveaways announce winners publicly');
+assert(ready.includes('Giveaway ended!'), 'automatically ended giveaways publicly announce winners or no-entry result');
 assert(!client.includes('splice(100)'), 'deploy does not splice');
 
 console.log(`\n${passed} passed, ${failed} failed`);
