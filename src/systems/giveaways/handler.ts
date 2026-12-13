@@ -1,5 +1,6 @@
 import { ButtonInteraction } from 'discord.js';
 import { UltimateClient } from '../../client';
+import { parseGiveawayData, serializeGiveawayData } from './data';
 
 export async function handleGiveawayButton(interaction: ButtonInteraction, client: UltimateClient) {
   const messageId = interaction.message.id;
@@ -9,9 +10,9 @@ export async function handleGiveawayButton(interaction: ButtonInteraction, clien
     if (!giveaway.ended) await client.prisma.giveaway.update({ where: { id: giveaway.id }, data: { ended: true } });
     return interaction.reply({ content: 'This giveaway has ended.', ephemeral: true });
   }
-  const entries: string[] = JSON.parse(giveaway.entries || '[]');
-  if (entries.includes(interaction.user.id)) return interaction.reply({ content: 'You have already entered!', ephemeral: true });
-  entries.push(interaction.user.id);
-  await client.prisma.giveaway.update({ where: { id: giveaway.id }, data: { entries: JSON.stringify(entries) } });
+  const data = parseGiveawayData(giveaway.entries);
+  if (data.entrants.includes(interaction.user.id)) return interaction.reply({ content: 'You have already entered!', ephemeral: true });
+  data.entrants.push(interaction.user.id);
+  await client.prisma.giveaway.update({ where: { id: giveaway.id }, data: { entries: serializeGiveawayData(data) } });
   await interaction.reply({ content: 'You are entered! Good luck 🍀', ephemeral: true });
 }
