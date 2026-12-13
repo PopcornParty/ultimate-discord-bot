@@ -43,8 +43,11 @@ function hasTicketStaffAccess(
     if (!roleId) return false;
     return Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId);
   };
-  if (ticket.type === 'spawner') return hasRole(cfg.spawnerRoleId);
-  return hasRole(ticket.staffRoleId) || hasRole(cfg.staffRoleId) || hasRole(cfg.ticketManagerRoleId);
+  // Both core teams can access every ticket type, including spawner tickets.
+  return hasRole(ticket.staffRoleId)
+    || hasRole(cfg.staffRoleId)
+    || hasRole(cfg.spawnerRoleId)
+    || hasRole(cfg.ticketManagerRoleId);
 }
 
 function closedControls(ticketId: string) {
@@ -93,12 +96,14 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
     await saveDashboardConfig(client, guildId, cfg);
   }
 
-  const legacyStaffRoleId = category.staffRoleId || cfg.staffRoleId || cfg.ticketManagerRoleId;
-  const staffRoleIds = [...new Set(
-    category.special === 'spawner'
-      ? [cfg.spawnerRoleId]
-      : [legacyStaffRoleId, category.staffRoleId, cfg.staffRoleId, cfg.ticketManagerRoleId],
-  )].filter((id): id is string => Boolean(id));
+  // Always grant and notify both core teams for every ticket type.
+  // Keep category-specific staff and ticket-manager roles as additional access.
+  const staffRoleIds = [...new Set([
+    cfg.staffRoleId,
+    cfg.spawnerRoleId,
+    cfg.ticketManagerRoleId,
+    category.staffRoleId,
+  ])].filter((id): id is string => Boolean(id));
   const staffRoleId = staffRoleIds[0] || null;
 
   const overwrites: any[] = [

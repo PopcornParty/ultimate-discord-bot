@@ -23,7 +23,7 @@ check(dash.includes('dash_form_question_') && dash.includes('dash_form_qedit_') 
 check(read('src/events/interactionCreate.ts').includes("customId.startsWith('dash_form_question_')"), 'application question picker is routed');
 check(['builder','staff','partner'].every(t => dash.includes(`label: '${t === 'partner' ? 'Partner Manager' : t[0].toUpperCase()+t.slice(1)}'`)), 'the three requested application types are exposed');
 const tickets = read('src/systems/tickets/handler.ts');
-check(tickets.includes('category.staffRoleId || cfg.staffRoleId || cfg.ticketManagerRoleId'), 'ticket categories resolve their assigned staff role');
+check(tickets.includes('category.staffRoleId,') && tickets.includes('cfg.staffRoleId,') && tickets.includes('cfg.spawnerRoleId,'), 'ticket categories include assigned staff plus both core teams');
 check(tickets.includes('ticket.staffRoleId') && tickets.includes('ticket_confirmdelete_'), 'ticket controls authorize assigned staff and confirm deletion');
 check(tickets.includes('ticket_reopen_') && tickets.includes("status: 'closed'"), 'closing preserves tickets and supports reopening');
 const applications = read('src/systems/applications/handler.ts');
@@ -32,7 +32,7 @@ check(applications.includes('reviewerHasAccess') && applications.includes('updat
 const routes = read('src/events/interactionCreate.ts');
 check(routes.includes("customId.startsWith('dash_')") && routes.includes("customId.startsWith('app_modal_')"), 'dashboard and application interactions are routed');
 check(tickets.includes('return [primary, secondary]') && !tickets.includes('components: [ticketControls('), 'ticket controls use valid Discord action-row limits');
-check(tickets.includes("if (ticket.type === 'spawner') return hasRole(cfg.spawnerRoleId)") && tickets.includes('return hasRole(ticket.staffRoleId) || hasRole(cfg.staffRoleId) || hasRole(cfg.ticketManagerRoleId)'), 'Spawner Team ticket permissions exclude general staff roles');
+check(tickets.includes('|| hasRole(cfg.spawnerRoleId)') && tickets.includes('|| hasRole(cfg.staffRoleId)'), 'both Staff and Spawner Teams can access every ticket type');
 check(tickets.includes('Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId)'), 'ticket permissions support both Discord interaction role payload formats');
 check(applications.includes('Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId)'), 'application reviewer checks support both Discord interaction role payload formats');
 check(read('src/events/interactionCreate.ts').includes("customId.startsWith('ticket_rename_')"), 'ticket rename modal submissions are routed to the ticket handler');
