@@ -310,8 +310,12 @@ export async function handleTicketModal(interaction: ModalSubmitInteraction, cli
 
   if (interaction.customId.startsWith('ticket_user_')) {
     const match = interaction.customId.match(/^ticket_user_(add|remove)_(.+)$/);
-    const action = match?.[1];
-    const requestedTicketId = match?.[2];
+    if (!match) {
+      await interaction.reply({ content: 'Invalid ticket action.', ephemeral: true });
+      return;
+    }
+    const action = match[1];
+    const requestedTicketId = match[2];
     const userId = interaction.fields.getTextInputValue('userid').trim();
     let ticket = requestedTicketId
       ? await client.prisma.ticket.findUnique({ where: { id: requestedTicketId } })

@@ -16,15 +16,22 @@ const isSqliteUrl = Boolean(configuredDatabaseUrl?.startsWith('file:'));
 const configuredSqlitePath = isSqliteUrl
   ? configuredDatabaseUrl!.slice('file:'.length).split('?')[0]
   : '';
-const isRelativeSqlitePath = isSqliteUrl && !path.isAbsolute(configuredSqlitePath);
+// Prisma resolves relative SQLite URLs from the prisma schema directory.
+const resolvedConfiguredDatabasePath = isSqliteUrl
+  ? path.isAbsolute(configuredSqlitePath)
+    ? path.resolve(configuredSqlitePath)
+    : path.resolve(process.cwd(), 'prisma', configuredSqlitePath)
+  : null;
+const trackedDatabasePath = path.resolve(process.cwd(), 'prisma', 'dev.db');
+const pointsAtTrackedDatabase = Boolean(
+  resolvedConfiguredDatabasePath && resolvedConfiguredDatabasePath === trackedDatabasePath,
+);
+const shouldUsePersistentDatabase = !isSqliteUrl || !path.isAbsolute(configuredSqlitePath) || pointsAtTrackedDatabase;
 
-if (!isSqliteUrl || isRelativeSqlitePath) {
+if (shouldUsePersistentDatabase) {
   fs.mkdirSync(dataDirectory, { recursive: true });
 
-  // Prisma resolves relative SQLite URLs from the prisma schema directory.
-  const legacyDatabasePath = isRelativeSqlitePath
-    ? path.resolve(process.cwd(), 'prisma', configuredSqlitePath)
-    : path.resolve(process.cwd(), 'prisma', 'dev.db');
+  const legacyDatabasePath = resolvedConfiguredDatabasePath || trackedDatabasePath;
 
   if (!fs.existsSync(persistentDatabasePath) && fs.existsSync(legacyDatabasePath)) {
     fs.copyFileSync(legacyDatabasePath, persistentDatabasePath);
