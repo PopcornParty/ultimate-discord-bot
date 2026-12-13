@@ -70,7 +70,8 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
   }
 
   const guild = interaction.guild!;
-  // The legacy guild.ticketCategoryId setting is retained for existing servers; new ticket types now use their own saved categoryChannelId.\n  let parentId: string | null = category.categoryChannelId || null;
+  // The legacy guild.ticketCategoryId setting is retained for existing servers; new ticket types now use their own saved categoryChannelId.
+  let parentId: string | null = category.categoryChannelId || null;
   if (parentId) {
     const existingCategory = await guild.channels.fetch(parentId).catch(() => null);
     if (!existingCategory || existingCategory.type !== ChannelType.GuildCategory) parentId = null;
