@@ -179,14 +179,14 @@ async function handleDashboardButton(interaction, client) {
         return;
     }
     if (action === 'tickets' || action === 'categories') {
-        const cats = cfg.ticketCategories || [];
+        const cats = [...(cfg.ticketCategories || [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
         const embed = new discord_js_1.EmbedBuilder()
             .setColor(DASH_RED)
             .setTitle('🎫 Ticket categories')
-            .setDescription('Configure the support routes members can open. Assign a dedicated role to keep each queue with the right team.')
+            .setDescription('Each ticket type gets its own Discord channel category automatically. Category staff, global staff and ticket managers are added and pinged when a ticket opens.')
             .addFields({
             name: `Configured categories • ${cats.length}`,
-            value: cats.map(c => `**${c.name}**\n${c.description || 'No description'}\n${c.special === 'spawner' ? '🔒 Spawner Team only' : c.staffRoleId ? `👥 <@&${c.staffRoleId}>` : '👥 Global staff role'}`).join('\n\n').slice(0, 3900) || 'No categories yet.',
+            value: cats.map(c => `**${c.name}**\n${c.description || 'No description'}\n${c.special === 'spawner' ? '🔒 Spawner Team only' : c.staffRoleId ? `👥 <@&${c.staffRoleId}> + global staff` : '👥 Global staff + ticket managers'}${c.categoryChannelId ? `\n📁 <#${c.categoryChannelId}>` : '\n📁 Created when first ticket opens'}`).join('\n\n').slice(0, 3900) || 'No categories yet.',
         });
         const row = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder().setCustomId('dash_add_category').setLabel('Add Category').setStyle(discord_js_1.ButtonStyle.Success));
         const selectable = cats.filter(c => c.special !== 'spawner').slice(0, 25);

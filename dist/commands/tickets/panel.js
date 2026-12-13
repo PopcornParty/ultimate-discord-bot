@@ -20,7 +20,7 @@ exports.default = {
             return;
         }
         const cfg = await (0, config_1.getDashboardConfig)(client, interaction.guildId);
-        const cats = cfg.ticketCategories || [];
+        const cats = [...(cfg.ticketCategories || [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
         if (cats.length === 0) {
             await interaction.reply({ content: 'No ticket categories configured. Use /dashboard to add some.', ephemeral: true });
             return;
