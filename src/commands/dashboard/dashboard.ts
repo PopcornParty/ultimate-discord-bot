@@ -83,6 +83,7 @@ export default {
           { label: 'Welcome & Goodbye', value: 'welcome', description: 'Set welcome channel and messages', emoji: '👋' },
           { label: 'Moderation', value: 'moderation', description: 'Choose the moderation log channel', emoji: '🛡️' },
           { label: 'Staff Management', value: 'staff', description: 'Set staff roles and staff log channels', emoji: '👥' },
+          { label: 'Staff Rank Hierarchy', value: 'staff_hierarchy', description: 'Add, reorder and remove staff ranks', emoji: '🏅' },
           { label: 'Ticket Categories', value: 'categories', description: 'Create categories and assign category staff', emoji: '🎟️' },
           { label: 'Application Form Builder', value: 'forms', description: 'Edit questions, order and availability', emoji: '📝' },
           { label: 'Spawner Team Access', value: 'spawner', description: 'Configure Spawner Team ticket access', emoji: '🧰' },
