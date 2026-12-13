@@ -1,17 +1,151 @@
 import { ChatInputCommandInteraction, TextChannel } from 'discord.js';
 import { UltimateClient } from '../../client';
 
+export type StaffRank = { name: string; roleId: string; position: number };
+
 export async function getStaffConfig(interaction: ChatInputCommandInteraction, client: UltimateClient) {
-  const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId! } });
-  const member = await interaction.guild!.members.fetch(interaction.user.id);
+  if (!interaction.guildId || !interaction.guild) {
+    await interaction.reply({ content: 'Use this command inside a server.', ephemeral: true });
+    return null;
+  }
+  const settings = await client.prisma.guildSettings.findUnique({ where: { guildId: interaction.guildId } });
+  const member = await interaction.guild.members.fetch(interaction.user.id);
   if (!settings?.highStaffRoleId || !member.roles.cache.has(settings.highStaffRoleId)) {
-    await interaction.reply({ content: 'Only members with the configured High Staff role can use this command.', ephemeral: true });
+    await interaction.reply({
+      content: 'Only the configured High Staff role can manage staff ranks. Set it in the dashboard under Welcome & Staff Controls.',
+      ephemeral: true,
+    });
     return null;
   }
   return settings;
 }
+
+export function getStaffRanks(raw: string | null | undefined): StaffRank[] {
+  try {
+    const parsed = JSON.parse(raw || '[]');
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    return parsed
+      .filter((rank): rank is StaffRank => Boolean(
+        rank && typeof rank.name === 'string' && rank.name.trim()
+        && typeof rank.roleId === 'string' && /^\\d{17,20}$/.test(rank.roleId)
+        && Number.isFinite(Number(rank.position))
+      ))
+      .sort((a, b) => Number(a.position) - Number(b.position))
+      .filter(rank => {
+        if (seen.has(rank.roleId)) return false;
+        seen.add(rank.roleId);
+        return true;
+      });
+  } catch {
+    return [];
+  }
+}
+
 export async function staffLog(interaction: ChatInputCommandInteraction, channelId: string | null, text: string) {
-  if (!channelId) return;
-  const channel = await interaction.guild!.channels.fetch(channelId).catch(() => null);
-  if (channel?.isTextBased()) await (channel as TextChannel).send({ content: text });
+  if (!channelId || !interaction.guild) return;
+  const channel = await interaction.guild.channels.fetch(channelId).catch(() => null);
+  if (channel?.isTextBased() && 'send' in channel) {
+    await (channel as TextChannel).send({ content: text, allowedMentions: { parse: [] } }).catch(error => {
+      console.error('Failed to send staff movement log:', error);
+    });
+  }
+}
+
+export async function moveStaffRank(
+  interaction: ChatInputCommandInteraction,
+  client: UltimateClient,
+  direction: 'promote' | 'demote',
+) {
+  const settings = await getStaffConfig(interaction, client);
+  if (!settings) return;
+
+  const targetUser = interaction.options.getUser('user', true);
+  if (targetUser.id === interaction.user.id) {
+    await interaction.reply({ content: 'You cannot change your own staff rank.', ephemeral: true });
+    return;
+  }
+  if (targetUser.bot) {
+    await interaction.reply({ content: 'Bot accounts cannot be moved through the staff hierarchy.', ephemeral: true });
+    return;
+  }
+
+  const guild = interaction.guild!;
+  const target = await guild.members.fetch(targetUser.id).catch(() => null);
+  if (!target) {
+    await interaction.reply({ content: 'That member is no longer in this server.', ephemeral: true });
+    return;
+  }
+  if (!target.manageable) {
+    await interaction.reply({ content: 'I cannot manage that member. Move the bot role above their highest role.', ephemeral: true });
+    return;
+  }
+
+  const ranks = getStaffRanks(settings.staffHierarchy);
+  if (ranks.length < 2) {
+    await interaction.reply({ content: 'Configure at least two staff ranks in the dashboard under Welcome & Staff Controls first.', ephemeral: true });
+    return;
+  }
+
+  const currentIndex = ranks.findIndex(rank => target.roles.cache.has(rank.roleId));
+  if (currentIndex < 0) {
+    await interaction.reply({ content: 'That member does not have a configured staff rank.', ephemeral: true });
+    return;
+  }
+  const actor = await guild.members.fetch(interaction.user.id);
+  const actorIndex = ranks.findIndex(rank => actor.roles.cache.has(rank.roleId));
+  if (actorIndex >= 0 && actorIndex <= currentIndex) {
+    await interaction.reply({ content: 'You can only change the rank of staff members below your own rank.', ephemeral: true });
+    return;
+  }
+
+  const nextIndex = currentIndex + (direction === 'promote' ? 1 : -1);
+  if (nextIndex < 0 || nextIndex >= ranks.length) {
+    await interaction.reply({
+      content: direction === 'promote'
+        ? 'That member is already at the highest configured rank.'
+        : 'That member is already at the lowest configured rank.',
+      ephemeral: true,
+    });
+    return;
+  }
+
+  const current = ranks[currentIndex];
+  const next = ranks[nextIndex];
+  const currentRole = guild.roles.cache.get(current.roleId);
+  const nextRole = guild.roles.cache.get(next.roleId);
+  const botHighest = guild.members.me?.roles.highest;
+  if (!currentRole || !nextRole) {
+    await interaction.reply({ content: 'A configured staff role no longer exists. Update the hierarchy in the dashboard.', ephemeral: true });
+    return;
+  }
+  if (!botHighest || botHighest.comparePositionTo(nextRole) <= 0 || botHighest.comparePositionTo(currentRole) <= 0) {
+    await interaction.reply({ content: 'The bot role must be above every role in the configured staff hierarchy.', ephemeral: true });
+    return;
+  }
+
+  const message = interaction.options.getString('message')?.trim();
+  try {
+    await target.roles.add(nextRole, `Staff hierarchy ${direction} by ${interaction.user.tag}`);
+    try {
+      await target.roles.remove(currentRole, `Staff hierarchy ${direction} by ${interaction.user.tag}`);
+    } catch (error) {
+      await target.roles.remove(nextRole, 'Rolling back incomplete staff hierarchy change').catch(() => {});
+      throw error;
+    }
+  } catch (error) {
+    console.error(`Failed to ${direction} staff member:`, error);
+    await interaction.reply({ content: 'The rank change failed. Check the bot role position and Manage Roles permission; no partial change was kept.', ephemeral: true });
+    return;
+  }
+
+  const verb = direction === 'promote' ? 'promoted' : 'demoted';
+  const emoji = direction === 'promote' ? '⬆️' : '⬇️';
+  const movement = `${emoji} <@${interaction.user.id}> ${verb} <@${target.id}>: **${current.name}** → **${next.name}**.`;
+  await staffLog(interaction, settings.staffLogChannelId, [movement, message ? `**Message:** ${message}` : ''].filter(Boolean).join('\\n'));
+  await interaction.reply({
+    content: `${direction === 'promote' ? 'Promoted' : 'Demoted'} <@${target.id}>: **${current.name}** → **${next.name}**.${message ? `\\n**Message:** ${message}` : ''}`,
+    ephemeral: true,
+    allowedMentions: { users: [target.id] },
+  });
 }
