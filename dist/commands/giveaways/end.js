@@ -1,10 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const discord_js_1 = require("discord.js");
+const data_1 = require("../../systems/giveaways/data");
 exports.default = {
-    data: new discord_js_1.SlashCommandBuilder().setName('end').setDescription('End a giveaway early')
-        .addStringOption(o => o.setName('message_id').setDescription('Giveaway message ID').setRequired(true))
-        .setDefaultMemberPermissions(discord_js_1.PermissionFlagsBits.ManageGuild),
+    data: new discord_js_1.SlashCommandBuilder().setName('end').setDescription('End a giveaway early').addStringOption(o => o.setName('message_id').setDescription('Giveaway message ID').setRequired(true)).setDefaultMemberPermissions(discord_js_1.PermissionFlagsBits.ManageGuild),
     async execute(interaction, client) {
         const id = interaction.options.getString('message_id', true);
         const giveaway = await client.prisma.giveaway.findFirst({ where: { messageId: id, guildId: interaction.guildId } });
@@ -18,12 +17,12 @@ exports.default = {
         const message = await channel.messages.fetch(giveaway.messageId).catch(() => null);
         if (!message)
             return interaction.reply({ content: 'The giveaway message could not be found.', ephemeral: true });
-        const entries = JSON.parse(giveaway.entries || '[]');
-        const winners = entries.sort(() => Math.random() - 0.5).slice(0, Math.min(giveaway.winners, entries.length));
+        const data = (0, data_1.parseGiveawayData)(giveaway.entries);
+        const winners = (0, data_1.pickGiveawayWinners)(giveaway.entries, giveaway.winners);
         await client.prisma.giveaway.update({ where: { id: giveaway.id }, data: { ended: true } });
-        const embed = discord_js_1.EmbedBuilder.from(message.embeds[0] ?? new discord_js_1.EmbedBuilder()).setTitle('🎉 Giveaway ended').setDescription(`**Prize:** ${giveaway.prize}\n**Entries:** ${entries.length}\n**Winners:** ${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}`).setColor(0x808080);
+        const embed = discord_js_1.EmbedBuilder.from(message.embeds[0] ?? new discord_js_1.EmbedBuilder()).setTitle('🎉 Giveaway ended').setDescription('**Prize:** ' + giveaway.prize + '\n**Entries:** ' + data.entrants.length + '\n**Winners:** ' + (winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries')).setColor(0x808080);
         await message.edit({ embeds: [embed], components: [] });
-        await interaction.reply({ content: winners.length ? `Giveaway ended. Winner(s): ${winners.map(u => '<@' + u + '>').join(', ')}` : 'Giveaway ended with no entries.', allowedMentions: { users: winners } });
+        await interaction.reply({ content: winners.length ? 'Giveaway ended. Winner(s): ' + winners.map(u => '<@' + u + '>').join(', ') : 'Giveaway ended with no entries.', allowedMentions: { users: winners } });
     },
 };
 //# sourceMappingURL=end.js.map
