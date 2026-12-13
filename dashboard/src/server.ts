@@ -306,6 +306,10 @@ app.get('/dashboard/:guildId/staff', ensureGuildAccess, async (req: any, res) =>
     const parsed = JSON.parse(settings?.staffHierarchy || '[]');
     ranks = Array.isArray(parsed) ? parsed.sort((a: any,b: any) => Number(a.position)-Number(b.position)) : [];
   } catch {}
+  const savedRoleIds = [settings?.highStaffRoleId, settings?.staffRoleId, dashboardConfig.spawnerRoleId, dashboardConfig.ticketManagerRoleId, ...ranks.map((rank: any) => rank.roleId)].filter(Boolean);
+  for (const id of savedRoleIds) if (!roles.some((role: any) => role.id === id)) roles.push({ id, name: `Saved role · ${id}`, managed: false, position: -1 });
+  const savedChannelIds = [guild?.welcomeChannelId, settings?.staffLogChannelId, settings?.staffCheckChannelId].filter(Boolean);
+  for (const id of savedChannelIds) if (!channels.some((channel: any) => channel.id === id)) channels.push({ id, name: `Saved channel · ${id}`, type: 0, position: -1 });
   res.render('staff', { user: req.user, guildId, guild, settings, welcome, dashboardConfig, ranks, roles, channels, discordError, saved: req.query.saved === '1' });
 });
 
