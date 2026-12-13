@@ -61,6 +61,13 @@ assert(!server.includes('|| (() =>'), 'no fallback secret');
 
 const client = fs.readFileSync(path.join(root, 'src/client.ts'), 'utf8');
 assert(client.includes('throw new Error'), 'deploy throws on over-limit');
+assert(client.includes('persistentDatabasePath'), 'SQLite uses a persistent database outside tracked build output');
+assert(client.includes('pathToFileURL(persistentDatabasePath).href'), 'Prisma receives an absolute persistent SQLite URL');
+assert(client.includes('fs.copyFileSync(legacyDatabasePath, persistentDatabasePath)'), 'existing SQLite database is migrated before Prisma starts');
+assert(tests.includes('channelTicket'), 'ticket button handler can recover ticket by channel ID');
+const buildWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-dist.yml'), 'utf8');
+assert(!buildWorkflow.includes('prisma db push'), 'CI build does not create or reset the live SQLite database');
+assert(!buildWorkflow.includes('git add -f dist/ prisma/dev.db'), 'CI build never commits the SQLite database');
 assert(!client.includes('splice(100)'), 'deploy does not splice');
 
 console.log(`\n${passed} passed, ${failed} failed`);
