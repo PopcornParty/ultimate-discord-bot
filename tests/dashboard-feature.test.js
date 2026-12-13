@@ -49,5 +49,23 @@ check(dashboardCommand.includes('More settings and tools') && dashboardCommand.i
 check(dash.includes('function dashboardNav()') && dash.includes('Server setup overview'), 'dashboard panels include consistent navigation and a dedicated overview');
 check(dash.includes('Role management') && dash.includes('Application review settings') && dash.includes('Ticket logs & transcripts'), 'dashboard settings panels explain their purpose and show current assignments');
 check(dash.includes('Select a question below to edit') && dash.includes('Configured categories'), 'form builder and ticket categories have clearer previews');
+const staffPermissions = read('src/systems/staff/permissions.ts');
+const promote = read('src/commands/moderation/promote.ts');
+const demote = read('src/commands/moderation/demote.ts');
+check(promote.includes(".setName('message')") && demote.includes(".setName('message')"), 'promote and demote accept an optional custom movement message');
+check(staffPermissions.includes('target.manageable') && staffPermissions.includes('actorIndex <= currentIndex'), 'staff movement checks bot hierarchy and prevents changing equal or senior ranks');
+check(staffPermissions.includes('Rolling back incomplete staff hierarchy change'), 'failed rank changes roll back the newly added role');
+check(staffPermissions.includes('settings.staffLogChannelId') && staffPermissions.includes('**Message:**'), 'staff movements and custom messages are sent to the configured log channel');
+check(read('dashboard/views/staff.ejs').includes('Staff Movements channel ID'), 'dashboard labels the staff movement announcement channel clearly');
+check(read('src/client.ts').includes("'roles', 'staff'"), 'staff management commands are included in the command loader');
+check(read('src/commands/staff/addstaff.ts').includes('saveDashboardConfig') && read('src/commands/staff/stafflist.ts').includes('getStaffRanks'), 'staff setup and staff list commands are functional');
+check(tickets.includes('interaction.deferReply({ ephemeral: true })') && tickets.includes('Ticket staff roles are not configured'), 'ticket creation responds safely and refuses to create inaccessible tickets');
+check(tickets.includes('role.mentionable || canPingNonMentionableRoles'), 'ticket role notifications respect Discord role mention permissions');
+check(tickets.includes('claimedBy: null') && tickets.includes('updateMany'), 'ticket reopening clears old claims and claiming is race-safe');
+const ticketCloseCommand = read('src/commands/tickets/close.ts');
+check(ticketCloseCommand.includes('has not been deleted') && !ticketCloseCommand.includes('setTimeout'), 'slash ticket close preserves the channel and supports reopening');
+check(read('src/commands/tickets/claim.ts').includes('Only configured ticket staff can claim tickets'), 'slash ticket claim is restricted to configured ticket staff');
+check(dash.includes('maximum of 25 categories') && dash.includes('already exists'), 'ticket category setup enforces Discord limits and prevents duplicate IDs');
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
