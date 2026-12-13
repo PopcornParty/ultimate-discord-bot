@@ -87,13 +87,14 @@ export async function moveStaffRank(
     return;
   }
 
-  const currentIndex = ranks.findIndex(rank => target.roles.cache.has(rank.roleId));
-  if (currentIndex < 0) {
+  const heldRanks = ranks.filter(rank => target.roles.cache.has(rank.roleId));
+  if (!heldRanks.length) {
     await interaction.reply({ content: 'That member does not have a configured staff rank.', ephemeral: true });
     return;
   }
+  const currentIndex = ranks.reduce((highest, rank, index) => target.roles.cache.has(rank.roleId) ? index : highest, -1);
   const actor = await guild.members.fetch(interaction.user.id);
-  const actorIndex = ranks.findIndex(rank => actor.roles.cache.has(rank.roleId));
+  const actorIndex = ranks.reduce((highest, rank, index) => actor.roles.cache.has(rank.roleId) ? index : highest, -1);
   if (actorIndex >= 0 && actorIndex <= currentIndex) {
     await interaction.reply({ content: 'You can only change the rank of staff members below your own rank.', ephemeral: true });
     return;
@@ -127,10 +128,16 @@ export async function moveStaffRank(
   const message = interaction.options.getString('message')?.trim();
   try {
     await target.roles.add(nextRole, `Staff hierarchy ${direction} by ${interaction.user.tag}`);
+    const removedRoleIds: string[] = [];
     try {
-      await target.roles.remove(currentRole, `Staff hierarchy ${direction} by ${interaction.user.tag}`);
+      for (const heldRank of heldRanks) {
+        if (heldRank.roleId === nextRole.id) continue;
+        await target.roles.remove(heldRank.roleId, `Staff hierarchy ${direction} by ${interaction.user.tag}`);
+        removedRoleIds.push(heldRank.roleId);
+      }
     } catch (error) {
       await target.roles.remove(nextRole, 'Rolling back incomplete staff hierarchy change').catch(() => {});
+      for (const roleId of removedRoleIds) await target.roles.add(roleId, 'Restoring previous staff hierarchy after failed change').catch(() => {});
       throw error;
     }
   } catch (error) {
