@@ -83,6 +83,27 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
     return;
   }
 
+  // Always grant both core teams and the configured ticket managers access.
+  // Missing/deleted role IDs are ignored, but a ticket must never be created with no staff access.
+  const configuredStaffRoleIds = [...new Set([
+    cfg.staffRoleId,
+    cfg.spawnerRoleId,
+    cfg.ticketManagerRoleId,
+    category.staffRoleId,
+  ])].filter((id): id is string => Boolean(id));
+  const staffRoleIds = configuredStaffRoleIds.filter(id => {
+    const role = guild.roles.cache.get(id);
+    if (!role) console.warn(`Ticket setup: configured staff role ${id} no longer exists in guild ${guildId}.`);
+    return Boolean(role);
+  });
+  if (!staffRoleIds.length) {
+    await interaction.editReply({ content: 'Ticket staff roles are not configured. Open **/dashboard → Roles** and set the Staff, Spawner Team or Ticket Manager role, then try again.' });
+    return;
+  }
+  const staffRoleId = category.staffRoleId && staffRoleIds.includes(category.staffRoleId)
+    ? category.staffRoleId
+    : staffRoleIds[0];
+
   // The legacy guild.ticketCategoryId setting is retained for existing servers; new ticket types now use their own saved categoryChannelId.
   let parentId: string | null = category.categoryChannelId || null;
   if (parentId) {
@@ -105,23 +126,6 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
     category.categoryChannelId = parentId;
     await saveDashboardConfig(client, guildId, cfg);
   }
-
-  // Always grant and notify both core teams for every ticket type.
-  // Keep category-specific staff and ticket-manager roles as additional access.
-  const configuredStaffRoleIds = [...new Set([
-    cfg.staffRoleId,
-    cfg.spawnerRoleId,
-    cfg.ticketManagerRoleId,
-    category.staffRoleId,
-  ])].filter((id): id is string => Boolean(id));
-  const staffRoleIds = configuredStaffRoleIds.filter(id => {
-    const role = guild.roles.cache.get(id);
-    if (!role) console.warn(`Ticket setup: configured staff role ${id} no longer exists in guild ${guildId}.`);
-    return Boolean(role);
-  });
-  const staffRoleId = category.staffRoleId && staffRoleIds.includes(category.staffRoleId)
-    ? category.staffRoleId
-    : staffRoleIds[0] || null;
 
   const overwrites: any[] = [
     { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -165,7 +169,7 @@ export async function handleTicketSelect(interaction: StringSelectMenuInteractio
     allowedMentions: { users: [userId], roles: pingRoleIds },
   });
   await interaction.editReply({
-    content: `Ticket created: ${channel}${staffRoleIds.length && !pingRoleIds.length ? '\\n\\nStaff roles can see this ticket, but no role notification was sent. Make the staff roles mentionable or give the bot Mention Everyone.' : ''}`,
+    content: `Ticket created: ${channel}${staffRoleIds.length && !pingRoleIds.length ? '\n\nStaff roles can see this ticket, but no role notification was sent. Make the staff roles mentionable or give the bot Mention Everyone.' : ''}`,
   });
 
   if (cfg.ticketLogChannelId) {
