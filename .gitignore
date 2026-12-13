@@ -7,3 +7,8 @@ dist/
 .DS_Store
 dashboard/node_modules/
 dashboard/dist/
+
+# Runtime SQLite database and sidecar files must stay local.
+/data/
+*.db-wal
+*.db-shm
