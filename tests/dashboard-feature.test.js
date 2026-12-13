@@ -48,6 +48,8 @@ check(dashboardCommand.includes('CONTROL PANEL') && dashboardCommand.includes('S
 check(dashboardCommand.includes('All dashboard sections') && dashboardCommand.includes('Application Form Builder') && dashboardCommand.includes('Welcome & Goodbye'), 'dashboard home exposes clear navigation to advanced settings');
 check(dash.includes('function dashboardNav()') && dash.includes('Server setup overview') && dash.includes("action === 'refresh'"), 'dashboard panels include consistent navigation, refresh and a dedicated overview');
 check(dash.includes('Role management') && dash.includes('Application review settings') && dash.includes('Logging & transcripts') && dash.includes('Welcome & goodbye') && dash.includes('Staff management'), 'dashboard settings panels explain their purpose and show current assignments');
+check(dash.includes('dash_rank_role') && dash.includes('dash_rank_select') && dash.includes('staffHierarchy') && dash.includes('rank_remove_'), 'staff hierarchy can add, select, reorder and remove ranks');
+check(dash.includes('dash_set_goodbyechannel') && dash.includes('goodbyeChannelId') && dash.includes('goodbye_message'), 'welcome and goodbye channels and messages are configurable');
 check(dash.includes('Select a question below to edit') && dash.includes('Configured categories'), 'form builder and ticket categories have clearer previews');
 const staffPermissions = read('src/systems/staff/permissions.ts');
 const promote = read('src/commands/moderation/promote.ts');
