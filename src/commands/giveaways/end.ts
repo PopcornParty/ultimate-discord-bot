@@ -27,14 +27,22 @@ export default {
       .setTitle('🎉 Giveaway ended')
       .setDescription('**Prize:** ' + giveaway.prize + '\\n**Entries:** ' + data.entrants.length + '\\n**Winners:** ' + winnerText)
       .setColor(0x808080);
-    await message.edit({ embeds: [embed], components: [] });
-
-    await (channel as TextChannel).send({
-      content: winners.length
-        ? '🎉 **Giveaway ended!** Winner(s) of **' + giveaway.prize + '**: ' + winnerText
-        : '🎉 **Giveaway ended!** **' + giveaway.prize + '** had no valid entries, so there is no winner.',
-      allowedMentions: { users: winners },
-    });
+    try {
+      await message.edit({ embeds: [embed], components: [] });
+      await (channel as TextChannel).send({
+        content: winners.length
+          ? '🎉 **Giveaway ended!** Winner(s) of **' + giveaway.prize + '**: ' + winnerText
+          : '🎉 **Giveaway ended!** **' + giveaway.prize + '** had no valid entries, so there is no winner.',
+        allowedMentions: { users: winners },
+      });
+    } catch (error) {
+      // Do not leave a giveaway marked ended if Discord failed to publish its result.
+      await client.prisma.giveaway.updateMany({
+        where: { id: giveaway.id, ended: true },
+        data: { ended: false },
+      }).catch(rollbackError => console.error('Could not reopen giveaway for retry:', rollbackError));
+      throw error;
+    }
     await interaction.reply({ content: winners.length ? 'Giveaway ended. Winner(s): ' + winnerText : 'Giveaway ended with no entries.', ephemeral: true });
   },
 };

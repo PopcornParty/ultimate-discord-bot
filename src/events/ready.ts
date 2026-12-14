@@ -102,7 +102,12 @@ export default {
             });
           }
         } catch (error) {
-          console.error(`Failed to finish giveaway ${giveaway.id}:`, error);
+          // Let the next scheduled pass retry if Discord could not publish the result.
+          await client.prisma.giveaway.updateMany({
+            where: { id: giveaway.id, ended: true },
+            data: { ended: false },
+          }).catch(rollbackError => console.error('Could not reopen giveaway for retry:', rollbackError));
+          console.error(`Failed to finish giveaway ${giveaway.id}; it will be retried:`, error);
         }
       }
     };
