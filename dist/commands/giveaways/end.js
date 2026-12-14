@@ -19,12 +19,7 @@ exports.default = {
             return interaction.reply({ content: 'The giveaway message could not be found.', ephemeral: true });
         const data = (0, data_1.parseGiveawayData)(giveaway.entries);
         const winners = (0, data_1.pickGiveawayWinners)(giveaway.entries, giveaway.winners);
-        const updated = await client.prisma.giveaway.updateMany({
-            where: { id: giveaway.id, ended: false },
-            data: { ended: true },
-        });
-        if (!updated.count)
-            return interaction.reply({ content: 'That giveaway has already ended.', ephemeral: true });
+                return interaction.reply({ content: 'That giveaway has already ended.', ephemeral: true });
         const winnerText = winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries';
         const embed = discord_js_1.EmbedBuilder.from(message.embeds[0] ?? new discord_js_1.EmbedBuilder())
             .setTitle('🎉 Giveaway ended')
@@ -39,6 +34,12 @@ exports.default = {
                 : '🎉 **Giveaway ended!** **' + giveaway.prize + '** had no valid entries, so there is no winner.',
             allowedMentions: { users: winners },
         });
+        const updated = await client.prisma.giveaway.updateMany({
+            where: { id: giveaway.id, ended: false },
+            data: { ended: true },
+        });
+        if (!updated.count)
+            return interaction.reply({ content: 'That giveaway has already ended.', ephemeral: true });
         await interaction.reply({ content: winners.length ? 'Giveaway ended. Winner(s): ' + winnerText : 'Giveaway ended with no entries.', ephemeral: true });
     },
 };
