@@ -82,23 +82,23 @@ exports.default = {
                     const winners = (0, data_1.pickGiveawayWinners)(giveaway.entries, giveaway.winners);
                     const channel = await client.channels.fetch(giveaway.channelId);
                     if (!channel?.isTextBased() || !('send' in channel))
-                        throw new Error(\`Giveaway channel \${giveaway.channelId} is unavailable or cannot send messages; will retry.\`);
+                        throw new Error(`Giveaway channel ${giveaway.channelId} is unavailable or cannot send messages; will retry.`);
                     if ('messages' in channel) {
                         const message = await channel.messages.fetch(giveaway.messageId).catch(() => null);
                         if (message) {
                             const embed = discord_js_1.EmbedBuilder.from(message.embeds[0] ?? new discord_js_1.EmbedBuilder())
                                 .setTitle('🎉 Giveaway ended')
-                                .setDescription(\`**Prize:** \${giveaway.prize}\\n**Entries:** \${entrants.length}\\n**Winners:** \${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}\`)
+                                .setDescription(`**Prize:** ${giveaway.prize}\n**Entries:** ${entrants.length}\n**Winners:** ${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}`)
                                 .setColor(0x808080);
                             await message.edit({ embeds: [embed], components: [] }).catch(error => {
-                                console.error(\`Could not edit ended giveaway message \${giveaway.messageId}; continuing with public announcement:\`, error);
+                                console.error(`Could not edit ended giveaway message ${giveaway.messageId}; continuing with public announcement:`, error);
                             });
                         }
                     }
                     await channel.send({
                         content: winners.length
-                            ? \`🎉 **Giveaway ended!** Winner(s) of **\${giveaway.prize}**: \${winners.map(u => '<@' + u + '>').join(', ')}\`
-                            : \`🎉 **Giveaway ended!** **\${giveaway.prize}** had no valid entries, so there is no winner.\`,
+                            ? `🎉 **Giveaway ended!** Winner(s) of **${giveaway.prize}**: ${winners.map(u => '<@' + u + '>').join(', ')}`
+                            : `🎉 **Giveaway ended!** **${giveaway.prize}** had no valid entries, so there is no winner.`,
                         allowedMentions: { users: winners },
                     });
                     // Only mark ended after the public announcement succeeds. Failed sends are retried next cycle.
