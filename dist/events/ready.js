@@ -81,8 +81,9 @@ exports.default = {
                     const { entrants } = (0, data_1.parseGiveawayData)(giveaway.entries);
                     const winners = (0, data_1.pickGiveawayWinners)(giveaway.entries, giveaway.winners);
                     const channel = await client.channels.fetch(giveaway.channelId);
-                    if (!channel?.isTextBased() || !('send' in channel))
+                    if (!channel?.isTextBased() || !('send' in channel)) {
                         throw new Error(`Giveaway channel ${giveaway.channelId} is unavailable or cannot send messages; will retry.`);
+                    }
                     if ('messages' in channel) {
                         const message = await channel.messages.fetch(giveaway.messageId).catch(() => null);
                         if (message) {

@@ -19,7 +19,6 @@ exports.default = {
             return interaction.reply({ content: 'The giveaway message could not be found.', ephemeral: true });
         const data = (0, data_1.parseGiveawayData)(giveaway.entries);
         const winners = (0, data_1.pickGiveawayWinners)(giveaway.entries, giveaway.winners);
-                return interaction.reply({ content: 'That giveaway has already ended.', ephemeral: true });
         const winnerText = winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries';
         const embed = discord_js_1.EmbedBuilder.from(message.embeds[0] ?? new discord_js_1.EmbedBuilder())
             .setTitle('🎉 Giveaway ended')
