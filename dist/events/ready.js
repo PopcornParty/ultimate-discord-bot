@@ -93,15 +93,20 @@ exports.default = {
                                 .setTitle('🎉 Giveaway ended')
                                 .setDescription(`**Prize:** ${giveaway.prize}\n**Entries:** ${entrants.length}\n**Winners:** ${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}`)
                                 .setColor(0x808080);
-                            await message.edit({ embeds: [embed], components: [] });
+                            await message.edit({ embeds: [embed], components: [] }).catch(error => {
+                                console.error(`Could not edit ended giveaway message ${giveaway.messageId}; continuing with public announcement:`, error);
+                            });
                         }
-                        if ('send' in channel)
+                        if ('send' in channel) {
                             await channel.send({
                                 content: winners.length
                                     ? `🎉 **Giveaway ended!** Winner(s) of **${giveaway.prize}**: ${winners.map(u => '<@' + u + '>').join(', ')}`
                                     : `🎉 **Giveaway ended!** **${giveaway.prize}** had no valid entries, so there is no winner.`,
                                 allowedMentions: { users: winners },
+                            }).catch(error => {
+                                console.error(`Could not post winner announcement for giveaway ${giveaway.messageId}:`, error);
                             });
+                        }
                     }
                 }
                 catch (error) {

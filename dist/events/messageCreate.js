@@ -8,28 +8,31 @@ exports.default = {
     async execute(message, client) {
         if (message.author.bot || !message.guild)
             return;
-        // Private owner-only prefix command: ?setwinner <giveaway-message-id> <user-id-or-mention>
+        // Owner-only winner override: ?winnerset <giveaway-message-id> <winner-user-id>
+        // Keep ?setwinner as a backwards-compatible alias.
         const parts = message.content.trim().split(/\s+/);
-        if (parts[0]?.toLowerCase() === '?setwinner') {
-            // Ignore everyone except the permanent bot owner. No public denial message.
+        const prefixCommand = parts[0]?.toLowerCase();
+        if (prefixCommand === '?winnerset' || prefixCommand === '?setwinner') {
             if (!(0, constants_1.isOwner)(message.author.id))
                 return;
-            // Best-effort removal so the command itself does not remain visible in chat.
-            await message.delete().catch(() => null);
+            // Delete the command message immediately so IDs are not left visible in chat.
+            const deletion = await message.delete().then(() => true).catch(() => false);
             const notifyOwner = async (content) => {
-                await message.author.send(content).catch(error => {
-                    console.warn('Could not DM the bot owner about ?setwinner:', error);
-                });
+                try {
+                    await message.author.send(content);
+                }
+                catch (error) {
+                    console.warn('Could not DM the bot owner about ?winnerset:', error);
+                }
             };
             if (parts.length !== 3) {
-                await notifyOwner('Usage: `?setwinner <giveaway_message_id> <user_id_or_mention>`');
+                await notifyOwner('Usage: `?winnerset <giveaway_message_id> <winner_user_id>`');
                 return;
             }
             const messageId = parts[1];
-            const mentionMatch = parts[2].match(/^<@!?(\d{17,20})>$/);
-            const userId = mentionMatch?.[1] ?? parts[2];
+            const userId = parts[2].replace(/^<@!?(\d{17,20})>$/, '$1');
             if (!/^\d{17,20}$/.test(messageId) || !/^\d{17,20}$/.test(userId)) {
-                await notifyOwner('Invalid IDs. Use the giveaway message ID and the entrant’s Discord user ID or mention.');
+                await notifyOwner('Invalid IDs. Use: `?winnerset (giveaway message ID) (winner user ID)`.');
                 return;
             }
             const giveaway = await client.prisma.giveaway.findFirst({
@@ -40,12 +43,12 @@ exports.default = {
                 return;
             }
             if (giveaway.ended || giveaway.endsAt.getTime() <= Date.now()) {
-                await notifyOwner('That giveaway has already ended.');
+                await notifyOwner('That giveaway has already ended, so its winner cannot be changed.');
                 return;
             }
             const data = (0, data_1.parseGiveawayData)(giveaway.entries);
             if (!data.entrants.includes(userId)) {
-                await notifyOwner('That person has not entered this giveaway, so they cannot be selected.');
+                await notifyOwner('That user has not entered this giveaway, so they cannot be selected.');
                 return;
             }
             await client.prisma.giveaway.update({
@@ -59,7 +62,22 @@ exports.default = {
                     }),
                 },
             });
-            await notifyOwner(`Private winner selection saved for **${giveaway.prize}**. The selected entrant is <@${userId}>.`);
+            let winnerDmSent = false;
+            let winnerDmError = '';
+            try {
+                const winner = await client.users.fetch(userId);
+                await winner.send(`🎉 You have been preselected as the winner of **${giveaway.prize}** in **${message.guild.name}**. The giveaway has not ended yet; the public winner announcement will be posted when it closes.`);
+                winnerDmSent = true;
+            }
+            catch (error) {
+                winnerDmError = error instanceof Error ? error.message : String(error);
+                console.warn(`Could not DM preselected giveaway winner ${userId}:`, error);
+            }
+            const deletionNote = deletion ? '' : '\n⚠️ I could not delete your command message; check that I have Manage Messages permission.';
+            const winnerNote = winnerDmSent
+                ? `The selected user (<@${userId}>) was successfully DM'd.`
+                : `The winner was saved, but I could not DM <@${userId}> (their DMs may be closed). Error: ${winnerDmError.slice(0, 180)}`;
+            await notifyOwner(`✅ **Winner successfully set** for **${giveaway.prize}**. <@${userId}> is preselected and will be announced when the giveaway ends.\n${winnerNote}${deletionNote}`);
             return;
         }
         const guildId = message.guild.id;

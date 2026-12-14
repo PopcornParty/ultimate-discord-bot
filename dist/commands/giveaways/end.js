@@ -30,7 +30,9 @@ exports.default = {
             .setTitle('🎉 Giveaway ended')
             .setDescription('**Prize:** ' + giveaway.prize + '\\n**Entries:** ' + data.entrants.length + '\\n**Winners:** ' + winnerText)
             .setColor(0x808080);
-        await message.edit({ embeds: [embed], components: [] });
+        await message.edit({ embeds: [embed], components: [] }).catch(error => {
+            console.error('Could not edit ended giveaway message; continuing with winner announcement:', error);
+        });
         await channel.send({
             content: winners.length
                 ? '🎉 **Giveaway ended!** Winner(s) of **' + giveaway.prize + '**: ' + winnerText
