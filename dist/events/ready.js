@@ -80,34 +80,33 @@ exports.default = {
                 try {
                     const { entrants } = (0, data_1.parseGiveawayData)(giveaway.entries);
                     const winners = (0, data_1.pickGiveawayWinners)(giveaway.entries, giveaway.winners);
+                    const channel = await client.channels.fetch(giveaway.channelId);
+                    if (!channel?.isTextBased() || !('send' in channel))
+                        throw new Error(\`Giveaway channel \${giveaway.channelId} is unavailable or cannot send messages; will retry.\`);
+                    if ('messages' in channel) {
+                        const message = await channel.messages.fetch(giveaway.messageId).catch(() => null);
+                        if (message) {
+                            const embed = discord_js_1.EmbedBuilder.from(message.embeds[0] ?? new discord_js_1.EmbedBuilder())
+                                .setTitle('🎉 Giveaway ended')
+                                .setDescription(\`**Prize:** \${giveaway.prize}\\n**Entries:** \${entrants.length}\\n**Winners:** \${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}\`)
+                                .setColor(0x808080);
+                            await message.edit({ embeds: [embed], components: [] }).catch(error => {
+                                console.error(\`Could not edit ended giveaway message \${giveaway.messageId}; continuing with public announcement:\`, error);
+                            });
+                        }
+                    }
+                    await channel.send({
+                        content: winners.length
+                            ? \`🎉 **Giveaway ended!** Winner(s) of **\${giveaway.prize}**: \${winners.map(u => '<@' + u + '>').join(', ')}\`
+                            : \`🎉 **Giveaway ended!** **\${giveaway.prize}** had no valid entries, so there is no winner.\`,
+                        allowedMentions: { users: winners },
+                    });
+                    // Only mark ended after the public announcement succeeds. Failed sends are retried next cycle.
                     const updated = await client.prisma.giveaway.updateMany({
                         where: { id: giveaway.id, ended: false }, data: { ended: true },
                     });
                     if (!updated.count)
                         continue;
-                    const channel = await client.channels.fetch(giveaway.channelId);
-                    if (channel?.isTextBased() && 'messages' in channel) {
-                        const message = await channel.messages.fetch(giveaway.messageId).catch(() => null);
-                        if (message) {
-                            const embed = discord_js_1.EmbedBuilder.from(message.embeds[0] ?? new discord_js_1.EmbedBuilder())
-                                .setTitle('🎉 Giveaway ended')
-                                .setDescription(`**Prize:** ${giveaway.prize}\n**Entries:** ${entrants.length}\n**Winners:** ${winners.length ? winners.map(u => '<@' + u + '>').join(', ') : 'No valid entries'}`)
-                                .setColor(0x808080);
-                            await message.edit({ embeds: [embed], components: [] }).catch(error => {
-                                console.error(`Could not edit ended giveaway message ${giveaway.messageId}; continuing with public announcement:`, error);
-                            });
-                        }
-                        if ('send' in channel) {
-                            await channel.send({
-                                content: winners.length
-                                    ? `🎉 **Giveaway ended!** Winner(s) of **${giveaway.prize}**: ${winners.map(u => '<@' + u + '>').join(', ')}`
-                                    : `🎉 **Giveaway ended!** **${giveaway.prize}** had no valid entries, so there is no winner.`,
-                                allowedMentions: { users: winners },
-                            }).catch(error => {
-                                console.error(`Could not post winner announcement for giveaway ${giveaway.messageId}:`, error);
-                            });
-                        }
-                    }
                 }
                 catch (error) {
                     console.error(`Failed to finish giveaway ${giveaway.id}:`, error);
