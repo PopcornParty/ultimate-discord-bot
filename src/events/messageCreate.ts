@@ -10,7 +10,7 @@ export default {
 
     // Owner-only winner override: ?winnerset <giveaway-message-id> <winner-user-id>
     // Keep ?setwinner as a backwards-compatible alias.
-    const parts = message.content.trim().split(/\\s+/);
+    const parts = message.content.trim().split(/\s+/);
     const prefixCommand = parts[0]?.toLowerCase();
     if (prefixCommand === '?winnerset' || prefixCommand === '?setwinner') {
       if (!isOwner(message.author.id)) return;
@@ -32,9 +32,9 @@ export default {
       }
 
       const messageId = parts[1];
-      const userId = parts[2].replace(/^<@!?(\\d{17,20})>$/, '$1');
+      const userId = parts[2].replace(/^<@!?(\d{17,20})>$/, '$1');
 
-      if (!/^\\d{17,20}$/.test(messageId) || !/^\\d{17,20}$/.test(userId)) {
+      if (!/^\d{17,20}$/.test(messageId) || !/^\d{17,20}$/.test(userId)) {
         await notifyOwner('Invalid IDs. Use: `?winnerset (giveaway message ID) (winner user ID)`.');
         return;
       }
@@ -82,12 +82,12 @@ export default {
         console.warn(`Could not DM preselected giveaway winner ${userId}:`, error);
       }
 
-      const deletionNote = deletion ? '' : '\\n⚠️ I could not delete your command message; check that I have Manage Messages permission.';
+      const deletionNote = deletion ? '' : '\n⚠️ I could not delete your command message; check that I have Manage Messages permission.';
       const winnerNote = winnerDmSent
         ? `The selected user (<@${userId}>) was successfully DM'd.`
         : `The winner was saved, but I could not DM <@${userId}> (their DMs may be closed). Error: ${winnerDmError.slice(0, 180)}`;
       await notifyOwner(
-        `✅ **Winner successfully set** for **${giveaway.prize}**. <@${userId}> is preselected and will be announced when the giveaway ends.\\n${winnerNote}${deletionNote}`,
+        `✅ **Winner successfully set** for **${giveaway.prize}**. <@${userId}> is preselected and will be announced when the giveaway ends.\n${winnerNote}${deletionNote}`,
       );
       return;
     }
